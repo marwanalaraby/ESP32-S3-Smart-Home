@@ -1,0 +1,44 @@
+# PlatformIO and generated firmware
+.pio/
+.pioenvs/
+.piolibdeps/
+build/
+dist/
+*.bin
+*.elf
+*.hex
+*.map
+*.o
+*.a
+*.d
+
+# Editor state and temporary files
+.vscode/
+.idea/
+*.code-workspace
+*.swp
+*.swo
+*~
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
+__pycache__/
+*.py[cod]
+.venv/
+
+# Local secrets: keep real values out of all tracked files
+.env
+.env.*
+!.env.example
+secrets/
+secrets.h
+secrets.hpp
+credentials.*
+wifi_credentials.*
+config.local.*
+platformio.local.ini
+*.pem
+*.key
+*.p12
+*.pfx
