@@ -1,8 +1,28 @@
-# Round 1 verification record
+# Verification records
+
+## Round 2 - December 13, 2026
+
+**E2 software tests and firmware compilation passed. Physical hardware remains untested.** The original `platformio.ini` is unchanged from Round 1; no new development dependency was installed.
+
+| Actual command from repository root | Result |
+| --- | --- |
+| `python tools/run_host_tests.py` | Exit 0; MSVC 19.51.36263; 22 passed, 0 failed; warnings treated as errors |
+| `python tools/check_gpio_map.py` | Exit 0; 15 unique source/document allocations; distinct PIR GPIO4/6; reserved pins excluded |
+| `python -m platformio run -e waveshare_n8r8` | Exit 0; SUCCESS; 17.16 seconds after partial compilation |
+
+Round 2 firmware uses 18,644/327,680 bytes internal RAM (5.7%) and 270,009/3,342,336 bytes application flash (8.1%). The generic board banner still names N8/no-PSRAM, while the preserved N8R8 memory overrides apply as documented. This is compiler evidence, not detected memory or physical pin confirmation.
+
+The first Round 2 firmware compilation exposed a namespace collision between the proposed `gpio_config` namespace and ESP-IDF's `gpio_config()` function. Renaming the project namespace to `board_pins` fixed it; allocation and PlatformIO settings did not change. The corrected build completed with no compiler warnings/errors. The initial failure and successful build logs are retained with the completion report outside the repository.
+
+The E2 core and all 22 named cases are described in [E2 testing](e2-testing.md). Source review confirms no blocking waits, no Wi-Fi dependency and no M2/M6 output initialization. The default E2 hardware-enable flag is false: the adapter compiles and participates in the lifecycle, but no feature GPIO is read/configured in this build's intended runtime. The [provisional map](gpio-map.md) and [electrical review](electrical-safety.md) do not constitute a validated circuit.
+
+No flashing, serial monitoring, physical PIR/LED test, actuator energization or sensor voltage measurement occurred. E2 physical acceptance, carrier identification, relay interface approval and electrical power checks remain pending.
+
+## Round 1 - retained historical record
 
 Date: December 12, 2026. **Final build passed. No hardware testing or upload occurred.**
 
-## Actual build
+### Actual build
 
 Working directory: this repository root.
 
@@ -33,7 +53,7 @@ Installed packages:
 | tool-openocd-esp32 | 2.1100.20220706 |
 | tool-scons | 4.41101.0 |
 
-## Issues investigated and resolved
+### Issues investigated and resolved
 
 Dependency acquisition encountered stalled responses, connection resets (`10054`), an incomplete archive transfer and a temporary GitHub mirror rate limit. Early attempts were stopped during package acquisition; they were not successful builds. The exact RISC-V and framework archives were recovered with bounded range downloads from official registry-selected mirrors, then verified against registry SHA-256 values before normal PlatformIO package installation. Registry package identities were retained; no project package/version override or PlatformIO source/cache patch was used.
 
@@ -46,7 +66,7 @@ The first actual compilation failed because `ESP_ARDUINO_VERSION_STR` is absent 
 
 An independent review also corrected the separate-PIR startup wording to state a requirement rather than imply an observed circuit. PSRAM capacity uses the guarded IDF chip-size API rather than comparing Arduino allocator totals with nominal capacity.
 
-## Configuration and repository checks
+### Configuration and repository checks
 
 - Parsed PlatformIO project configuration confirms ESP32-S3, QIO/80 MHz, 8 MB flash, `qio_opi`, PSRAM enable, UART0 and 115200 baud settings.
 - The selected `qio_opi` SDK header enables QIO, octal PSRAM and 80 MHz PSRAM with automatic size detection (`CONFIG_SPIRAM_SIZE=-1`). PSRAM physical size still requires a runtime check.
@@ -57,7 +77,7 @@ An independent review also corrected the separate-PIR startup wording to state a
 
 Package-list display in this Windows shell can encounter a cp1252 tree-character error; `python -X utf8 -m platformio pkg list` works without global encoding changes. The build command above succeeded without that option.
 
-## Physical acceptance remains pending
+### Physical acceptance remains pending
 
 No board was flashed. No serial monitor or physical test ran. Expected boot output and capacity checks are firmware behavior to verify later, not measured results. Ordered components, HCT buffer, relay inactive levels, motor stopping, sensor calibration and wiring remain untested.
 

@@ -1,6 +1,6 @@
 # Hardware and board configuration
 
-Round 1, 2026-12-12. This document records source-backed configuration and engineering decisions. No board, sensor, actuator, power supply, circuit, or wiring has been physically validated. A successful build establishes compiler compatibility only.
+Updated Round 2, 2026-12-13; board configuration preserved from Round 1. This document records source-backed configuration and engineering decisions. No board, sensor, actuator, power supply, circuit, or wiring has been physically validated. A successful build establishes compiler compatibility only. See the [complete provisional GPIO map](gpio-map.md) and [electrical review](electrical-safety.md) for current allocation and pending checks.
 
 ## Controller identification and memory
 
@@ -39,7 +39,7 @@ No driver installation is assumed necessary without a connected-device check. Dr
 
 ## Pins and wiring status
 
-There is **no validated wiring diagram or final GPIO map**. Peripheral pins remain unassigned. Round 1 firmware must not configure relay, motor, strip, hallway LED, sensor, or built-in LED GPIOs.
+There is **no validated wiring diagram or final physical pinout**. Round 2 provisionally assigns all 15 signals in `include/gpio_config.h`; the default E2 hardware-I/O flag remains false pending carrier/wiring verification. Its full adapter is implemented, while relay, motor, strip, I2C and built-in LED GPIOs remain uninitialized. This replaces Round 1's unassigned peripheral map without changing the memory/serial configuration.
 
 | Pins / resource | Reservation or restriction for later design |
 | --- | --- |

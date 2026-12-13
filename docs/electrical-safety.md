@@ -1,0 +1,95 @@
+# Electrical safety and hardware review
+
+Round 2, 2026-12-13. **Design review only: no wiring, supply, component, GPIO behavior, or actuator has been physically tested.** This document does not approve connecting loads or flashing firmware. The prototype uses low-voltage DC only: nominal 5 V actuator power and 3.3 V controller logic. No mains wiring or mains relay loads are in scope.
+
+The 15-signal allocation in [GPIO map](gpio-map.md) and `include/gpio_config.h` is provisional. It covers separate E2/M2 PIRs, hallway driver, LDR, two relays, strip data, I2C, four motor-driver inputs, and two limits. CLOSED limit is GPIO17; GPIO15/16 remain available for the optional 32 kHz crystal function. Exact carrier SKU, PCB revision, and fitted components must be identified before this map becomes a wiring plan. See [board review](hardware-and-board.md).
+
+## Evidence labels
+
+- **Documented specification:** a linked manufacturer's specification or published carrier circuit; it applies to the identified part/revision, not automatically to a generic module.
+- **Reference calculation:** arithmetic from explicitly stated example values; not a measurement or guaranteed maximum of the ordered component.
+- **Engineering decision/assumption:** a proposed design constraint, allowance, or software policy requiring validation.
+- **Pending check:** an unresolved item that prevents electrical approval.
+
+## Controller voltage, GPIO, and reset
+
+**Documented:** the WROOM-1 module operates from 3.0-3.6 V, nominally 3.3 V. GPIO logic levels depend on their supply domain; these are not 5 V input signals. Absolute-maximum ratings describe stress limits, not operating targets, allowable load budgets, or permission to drive LEDs/motors directly. Design external signals for nominal 0/3.3 V with margin. Do not treat 3.6 V as a target GPIO drive voltage. [Espressif module datasheet](https://documentation.espressif.com/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf), [ESP32-S3 datasheet, electrical characteristics](https://documentation.espressif.com/esp32-s3_datasheet_en.pdf)
+
+At a 3.3 V GPIO supply, the SoC's input criteria are HIGH >=2.475 V and LOW <=0.825 V. Table 5-4 lists typical source/sink currents of 40/28 mA at PAD_DRIVER=3 under its stated output-voltage conditions; those are not guaranteed safe per-pin load maxima or a simultaneous package budget. Round 2 deliberately targets less than about 4 mA for one LED, rather than designing to those typical drive figures. Internal pulls are typically 45 kohm and are not precision external bias components. [Espressif DC characteristics, Table 5-4](https://documentation.espressif.com/esp32-s3_datasheet_en.pdf)
+
+**Documented:** ESP32-S3 Table 2-2 lists typical approximately 60 us LOW output glitches on GPIO1-17, including the GPIO15/16 crystal pins; GPIO18 also has HIGH glitches. The selected relay pins GPIO21/47 are not listed there. **Not listed does not mean guaranteed safe at startup.** Reset settings, boot code, supply sequencing, external pulls, brownout, and disconnected controller behavior still matter. Firmware's eventual inactive levels are relay HIGH, hallway driver LOW, motor-driver inputs LOW, and strip data LOW; those are software intentions, not verified power-up waveforms. [ESP32-S3 datasheet, pin/reset tables](https://documentation.espressif.com/esp32-s3_datasheet_en.pdf)
+
+**Pending:** use external default-off interfacing appropriate to each identified actuator. Prevent loads from being energized while the controller is unpowered, resetting, inhibited, or disconnected. Inspect signals with loads disconnected before any later actuator test. Round 2 must not configure or drive actuator GPIOs merely because a map exists.
+
+## Grounding and power paths
+
+**Engineering proposal:** distribute 5 V from the regulated supply through suitable connectors and protected branches, with a common reference ground. Return strip, motor, and relay current to the distribution point rather than through an ESP32 ground jumper or a sensor's return wire. Keep high-current paths short and use appropriately rated insulated wire; do not assume breadboard rails and thin Dupont leads support the full supply current. Review branch protection, connector ratings, strain relief, polarity, and voltage drop.
+
+Use **one verified controller power path at a time**. The Waveshare carrier has USB and external supply circuitry, but USB-host backfeeding behavior has not been established for the delivered board. Do not join external 5 V and USB power on an assumption. Inspect the actual schematic/revision and choose an approved isolation or power-selection arrangement first. A shared ground does not authorize joining two positive supply outputs. [Published Waveshare schematic](https://files.waveshare.com/wiki/ESP32-S3-DEV-KIT-N8R8/ESP32-S3-DEV-KIT-N8R8-schematic.pdf)
+
+The ordered 5 V/3 A supply is an inventory specification. Its voltage, regulation, current capability, connector polarity, and protection have not been measured. ESP32 GPIOs and the carrier's 3.3 V output must not supply motor coils, relay coils, or the LED strip.
+
+## Approximate planning budget
+
+The following is a **conditional conservative planning example**, not a verified worst-case design. Assume 5.0 V, traditional 60 mA/pixel full-white strip demand, a legacy 5 V motor reference, and **5 V** relay coils of 0.36 W each. Controller/auxiliary allowances below are engineering placeholders, not manufacturer maxima. [Legacy motor reference](https://robotix.ah-oui.org/user_docs/dos08/28BYJ-48.pdf)
+
+| Branch | Assumption/calculation | Current at the example 5 V rail |
+| --- | --- | ---: |
+| 15-pixel strip | 15 x 0.060 A | 0.900 A |
+| Stepper, two coils active | 2 x 5 / (50 x 0.93), ignoring driver voltage drop | 0.215 A |
+| Two relay coils, conditional 5 V example | 2 x 0.36 W / 5 V | 0.144 A |
+| Controller/carrier | Provisional reserve including wireless activity and carrier electronics | 0.500 A |
+| Sensors, logic, indicators | Provisional auxiliary reserve; includes uncharacterized module overhead | 0.050 A |
+| Five white LEDs and driver | Rounded allocation for a reviewed 5 V branch with one resistor per LED | 0.050 A |
+| **Example subtotal** | Sum of above assumptions | **1.859 A / 9.295 W** |
+| **Example with 25% margin** | 1.859 x 1.25 | **2.324 A / 11.62 W** |
+
+The numerical result is below the supply's stated 3 A rating but **does not establish that the supply or wiring is sufficient**. Replace every placeholder with the received component's data and measured peak/continuous demand. Recalculate for rail tolerance, simultaneous operation, startup transients, driver losses, converter efficiency, heating, and usable supply margin. The 60 mA/pixel value is a planning assumption: WS2812B revisions differ, and the actual strip revision is unknown.
+
+For the motor reference, 50 ohm +/-7% at 25 C gives 100 mA nominal per coil at 5 V, or 107.5 mA using 46.5 ohm. Two energized coils give approximately 200-215 mA before accounting for ULN2003 drop. This is not a measurement of the ordered motor; verify winding resistance, rated voltage, temperature, phase sequence, and driver dissipation. Do not energize all phases to test a guessed connection. [Kiatronics-authored legacy 28BYJ-48 reference](https://robotix.ah-oui.org/user_docs/dos08/28BYJ-48.pdf)
+
+**Relay voltage ambiguity:** the order's phrase "3.3 V low-level trigger" may describe logic compatibility, coil supply, or both. It does not prove a 5 V VCC rating. As a reference calculation only, a hypothetical 0.36 W coil requires 120 mA at 3 V or 72 mA at 5 V; two require 240 mA on the 3 V rail or 144 mA on the 5 V rail. The actual coil power is unconfirmed. A 3 V coil must not receive 5 V, and must not be powered from an assumed spare controller-regulator capacity. If conversion is required, budget its 5 V input current using measured load and converter efficiency; do not add currents from different rails directly.
+
+## E2: two-sensor invariant and hallway lighting
+
+**Mandatory TA condition:** E2 and M2 use two physically distinct HC-SR501 units, with separate GPIOs, readings, and state. E2 uses GPIO4; M2 uses GPIO6. No shared PIR signal or substitution is permitted.
+
+**Vendor reference, not confirmed manufacturer data:** common HC-SR501 documentation describes a nominal 5 V supply, approximately 3.3 V digital output, and about 30-60 seconds of stabilization. Clone regulators, pin order, output voltage, retrigger setting, delay potentiometers, and startup pulses vary. Check the actual seller sheet and module markings, then measure output levels before connecting. Do not infer pin order from an unrelated photograph. [Circuitrocks vendor guide](https://github.com/circuitrocks/hc-sr501)
+
+**Engineering policy:** E2 ignores PIR events for a configurable 60,000 ms startup interval by default. This is a conservative software warm-up policy, not proof that the sensor has stabilized; adjust after characterization. It is separate from the configurable hallway-off timeout. No accepted motion event should be generated simply from boot-time pin state.
+
+GPIO5 is a **hallway driver control**, not a power connection for five LEDs. For one low-current indicator, assume white LED Vf of 3.0 V: (3.3 - 3.0)/330 = 0.91 mA. With assumed Vf >=2.4 V, supply <=3.6 V, and a 330 ohm resistor with assumed +/-5% tolerance, the example upper current is (3.6 - 2.4)/313.5 = 3.83 mA. Thus roughly 1-4 mA is a planning range under those assumptions, not the LED's verified current. Measure Vf and choose resistor/current limits from the actual LED and GPIO specifications.
+
+Five parallel LEDs require **one current-limiting resistor per LED** and a reviewed transistor/MOSFET or suitable driver with a default-off input. Do not use one shared resistor for parallel LEDs or source the entire group from one GPIO. A suitable additional switching device and bias parts are not established by the current inventory.
+
+## M2: LDR, relays, and strip
+
+**LDR:** GPIO1 is ADC1_CH0. The KY-018 reference is a resistor divider supporting 3.3-5 V; use a verified 3.3 V supply and keep its signal within the controller domain. Do not copy the vendor Arduino example's 5 V connection. Characterize signal polarity, dark/bright values, noise, and disconnected behavior. The S3 ADC's approximately 0-3.1 V measurable range at 11 dB can saturate near a 3.3 V rail; raw counts are not calibrated lux. [Joy-IT KY-018 documentation](https://sensorkit.joy-it.net/en/sensors/ky-018), [Espressif ADC documentation](https://docs.espressif.com/projects/arduino-esp32/en/latest/api/adc.html)
+
+**Relays:** GPIO21/47 are provisional logic controls only. Before connection, identify the exact module, coil markings, VCC/JD-VCC requirements, jumper function, input schematic, input current, pull-up voltage, and inactive behavior. An input may expose 5 V even when marketed as accepting 3.3 V triggers. Pulling an active-low input HIGH in software does not establish a safe off state. Design an external isolating/default-off driver after identifying the module; verify reset, unpowered-controller, and brownout cases with contacts unloaded. Relay contacts are restricted to reviewed low-voltage prototype loads.
+
+**Strip level shifting:** the SN74HCT125N is a plausible one-way 3.3-to-5 V buffer because its 4.5-5.5 V supply and TTL input thresholds accept valid 3.3 V logic. It is slower and has different drive/protection characteristics from AHCT; the substitution is not physically validated. Keep the 5 V output away from ESP32 inputs, provide a common reference, define data/OE and unused inputs, and prevent signals driving an unpowered buffer. [TI HCT datasheet](https://www.ti.com/lit/ds/symlink/sn74hct125.pdf), [TI AHCT datasheet](https://www.ti.com/lit/ds/symlink/sn74ahct125.pdf)
+
+Add a **100 nF ceramic bypass capacitor** adjacent to the HCT supply pins; this part is absent from the stated inventory. The 1000 uF electrolytic does not replace it. A proposed 330 ohm series resistor belongs in the buffered data path near the strip's DIN; its placement and waveform must be checked. Place the 1000 uF bulk capacitor close to the strip supply entry, verify polarity, and choose a voltage rating comfortably above the highest verified rail/transient (for example 10 V or higher for nominal 5 V). Confirm the received capacitor's rating. [TI supply/layout guidance](https://www.ti.com/lit/ds/symlink/sn74hct125.pdf)
+
+Confirm strip DIN direction, exact revision, logic threshold, reset timing, current, and supply wiring. A legacy Worldsemi sheet uses a high threshold of 0.7 x VDD, illustrating why direct 3.3 V drive at 5 V cannot be assumed. Later revisions differ. No library setting or compilation verifies these electrical conditions. [Worldsemi-authored legacy datasheet, distributor mirror](https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf)
+
+## M6: light sensor, motor, and limits
+
+**BH1750/GY-302:** the bare BH1750 has a 2.4-3.6 V operating supply and an I2C reference voltage no higher than its VCC. A breakout's regulator and pull-ups must be traced; a "5 V-compatible module" does not establish 3.3 V SDA/SCL levels. Verify the chip rail and all bus pull-ups before using GPIO8/9. Establish a defined address and acknowledge valid conversions; disconnected or stale lux must not command motion. [ROHM-authored BH1750 datasheet, distributor mirror](https://www.sunrom.com/download/725.pdf)
+
+**Motor/ULN2003:** GPIO10-13 are driver inputs only. The driver sinks coil current; its emitter return goes to the common ground and the clamp COM connection is required for inductive loads. Verify the actual module's wiring, IC marking, input LEDs/resistors, motor supply, and flyback path. TI's ULN2003A input requirements depend on load: its 25 C reference limits include 2.4 V at 200 mA, 2.7 V at 250 mA, and 3.0 V at 300 mA under the specified test conditions. That does not automatically qualify every clone/board at 3.3 V. Check GPIO output margin, input current, saturation loss, thermal limits, and simultaneous channel load. [TI ULN2003A datasheet](https://www.ti.com/lit/ds/symlink/uln2003a.pdf)
+
+**Proposed limit interface:** if the received switches expose a usable normally-closed contact, connect each COM to ground and NC to its sense input, with an external 10 kohm pull-up to 3.3 V. Normal travel reads LOW; end-stop actuation or an open wire reads HIGH. This cannot distinguish a reached endpoint from a broken wire, so label HIGH as endpoint/fault, not a confirmed calibrated position. Verify NO/NC/COM using continuity before applying power. No 5 V switch pull-up is allowed.
+
+OPEN is GPIO14; CLOSED is GPIO17. Both HIGH is invalid for the expected mechanism and must inhibit movement. Future control should stop immediately on an asserted limit, then debounce/revalidate before permitting release or reversal. Do not delay stopping while waiting for a debounce interval. Define a finite travel timeout, maximum steps, direction interlock, and fault recovery; switch wiring is not a replacement for bounded motion control. Open-loop step counts cannot prove position after a stall. **No motor movement or homing implementation is authorized by this review.**
+
+## Checks required before a later physical test
+
+1. Identify delivered controller revision and every module/coil/sensor marking; reconcile the provisional map with that carrier.
+2. Resolve relay supply/input ambiguity, hallway driver parts, missing buffer bypass, external biasing, switch contact type, and protective wiring.
+3. Review a complete low-voltage wiring diagram and measured power-path arrangement; establish a revised worst-case budget and branch protection.
+4. With loads disconnected, verify rail voltage/polarity, ground continuity, sensor/I2C signal levels, and reset/default-off waveforms, including separate-power cases.
+5. In a separately authorized hardware session, test one subsystem at a time using controlled current limits and bounded procedures; record evidence before claiming any component works.
+
+Until these checks are complete, the electrical design remains provisional and hardware actuation remains inhibited. Build success, host tests, and source review are software evidence only.

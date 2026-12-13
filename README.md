@@ -2,7 +2,7 @@
 
 University Embedded System Architecture project, Berlin Winter 2026. One ESP32-S3 integrates hallway lighting, remote room lighting and smart curtains. The official `Project.pdf` is the requirements source; see [requirements tracking](docs/requirements.md) for page references, grading and the distinction between university requirements, the reported TA approval and engineering decisions.
 
-**Status: Round 1 software foundation. Build verification is recorded in [validation](docs/validation.md). No firmware has been uploaded or run on physical hardware.** No feature GPIO, relay, motor, strip, Wi-Fi or web service is initialized.
+**Status: Round 2 E2 software implemented and compiled; 22 host tests passed. No firmware has been uploaded or physically tested.** E2 hardware I/O defaults to disabled pending carrier/wiring verification. M2/M6 outputs, Wi-Fi and web services remain uninitialized. See [validation](docs/validation.md) and [E2 tests](docs/e2-testing.md).
 
 ## Selected features
 
@@ -15,6 +15,8 @@ University Embedded System Architecture project, Berlin Winter 2026. One ESP32-S
 **TA condition reported by the team: E2 and M2 must use two physically separate PIR sensors.** They will have distinct wiring, GPIOs and module state. This condition must survive integration.
 
 Controller: ordered Waveshare ESP32-S3-WROOM-1-N8R8 development board, expected 8 MB quad flash and 8 MB octal PSRAM. The carrier is assumed to be Waveshare ESP32-S3-DEV-KIT-N8R8 or N8R8-M until markings are checked. The generic PlatformIO board alone does not enable its PSRAM. See [board and electrical notes](docs/hardware-and-board.md), including the SN74HCT125N replacement review.
+
+All 15 signals now have a [provisional GPIO allocation](docs/gpio-map.md), with source/document consistency checks. E2 uses GPIO4/5 and M2's separate PIR uses GPIO6. The [electrical review](docs/electrical-safety.md) records component compatibility, conditional current estimates and hardware blockers; this is not a physically verified wiring plan.
 
 ## Development environment
 
@@ -43,15 +45,28 @@ python -m platformio run -e waveshare_n8r8
 
 `pio` is absent from this computer's PATH, so `python -m platformio` is the verified command. On another computer with PlatformIO Core on PATH, `pio run -e waveshare_n8r8` is equivalent. The first build requires internet access for managed tool packages; the board does not need to be attached. Binaries are generated in ignored `.pio/build/waveshare_n8r8/`.
 
-Round 1 does not authorize an upload. After board identification, wiring review and approval of the next hardware test, use the actual CH343 COM port for UART monitoring at 115200 baud. Do not select the Bluetooth COM ports or assume a native USB CDC port is UART0. The boot diagnostics are expected behavior until physically observed.
+Rounds 1-2 do not authorize an upload without an approved hardware-testing procedure. After board identification, wiring review and approval of a physical test, use the actual CH343 COM port for UART monitoring at 115200 baud. Do not select the Bluetooth COM ports or assume a native USB CDC port is UART0. Boot diagnostics remain expected behavior until physically observed.
+
+## Host verification and E2 configuration
+
+```powershell
+python tools/run_host_tests.py
+python tools/check_gpio_map.py
+```
+
+The host runner compiles the actual pure C++ E2 core with an existing MSVC, GNU or Clang compiler. This computer's MSVC 19.51.36263 is discovered automatically; activation affects child processes only. No Arduino simulation, Wi-Fi connection or new dependency is required. Generated test files stay under ignored `.pio/host-tests/`. See [named results and timing policy](docs/e2-testing.md).
+
+`include/e2_config.h` defaults to 10 seconds inactivity, 60 seconds ignored PIR warm-up and `kHardwareIoEnabled=false`. The timeout is refreshed on every HIGH after warm-up, so sustained/repeated motion stays lit. LOW expires relative to the last HIGH using rollover-safe timing. The defaults are engineering choices, not university-specified numeric values. Do not enable GPIO I/O until the provisional pinout, actual PIR signal and one-LED resistor circuit have been reviewed. Disabled status is not a physical sensor reading.
 
 ## Repository layout
 
 ```text
 platformio.ini                 Pinned target, memory and serial configuration
 include/app_config.h           Project identity and diagnostic constants
-src/main.cpp                   setup(), startup diagnostics, bounded loop heartbeat
-src/features/e2_hallway/        E2 ownership and integration notes
+include/gpio_config.h          Provisional allocation and conflict assertions
+include/e2_config.h            E2 timing defaults and disabled hardware gate
+src/main.cpp                   Diagnostics, E2 lifecycle and bounded heartbeat
+src/features/e2_hallway/        Pure E2 logic and Arduino I/O adapter
 src/features/m2_lighting/       M2 ownership and integration notes
 src/features/m6_curtains/       M6 ownership and integration notes
 docs/requirements.md           Source requirements, status and grading
@@ -59,9 +74,14 @@ docs/architecture.md           Boundaries, integration and control decisions
 docs/hardware-and-board.md     Board assumptions and electrical prerequisites
 docs/validation.md             Actual checks and deferred hardware tests
 docs/github.md                 Shared private repository and team workflow
+docs/gpio-map.md               All 15 provisional signals and E2 wiring reference
+docs/electrical-safety.md      Electrical review and unresolved hardware blockers
+docs/e2-testing.md             Timing policy and actual host-test results
+tests/test_e2_logic.cpp        Hardware-independent behavioral tests
+tools/                        Native test runner and GPIO consistency checker
 ```
 
-The feature folders contain design notes only. They are intentionally not dummy implementations. Future module initialization and bounded polling have explicit integration points in `src/main.cpp`; no feature framework or unnecessary third-party library is introduced.
+E2 has a small implemented core and adapter. M2/M6 retain design notes for future independent implementation. Their integration points remain in `src/main.cpp`; no generic feature framework or third-party firmware library was introduced.
 
 ## Credentials and collaboration
 
@@ -71,9 +91,9 @@ Never place real Wi-Fi credentials, access tokens or passwords in tracked source
 
 ## Next phases
 
-1. Confirm board/module markings, power distribution, logic voltages, GPIO allocation and inactive relay states. Acquire local bypass components for the HCT buffer. Validate the board alone with all loads disconnected under a separately reviewed hardware test.
-2. Implement and bench-test E2 using its own PIR; calibrate the independent M2 PIR/LDR and M6 BH1750/limit inputs.
+1. Confirm board/module markings, power distribution, logic voltages, provisional GPIO allocation and inactive relay states. Identify the exact relay supply/input circuit and acquire missing bypass/bias components. Validate the board alone with all loads disconnected under a separately reviewed test.
+2. Bench-test the implemented E2 using its own PIR and one LED/resistor after approving I/O enablement; characterize the independent M2 PIR/LDR and M6 BH1750/limit inputs.
 3. Implement safe M2 outputs, modes and schedules, then bounded M6 movement with endpoint/fault protection. Add Wi-Fi recovery, valid-time handling and the shared dashboard incrementally.
 4. Integrate and record real tests. Produce the Fritzing/KiCad wiring diagram, 5-10 page final report and live demo evidence.
 
-The PDF sets submission for **December 17, 2026** and evaluation for **December 18, 2026**. Optional bonus work is outside Round 1. A compiling foundation does not complete the assessed functional features.
+The PDF sets submission for **December 17, 2026** and evaluation for **December 18, 2026**. Optional bonus work is outside Rounds 1-2. Compilation and host tests do not complete the assessed physical features.

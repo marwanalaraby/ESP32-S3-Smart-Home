@@ -4,6 +4,8 @@
 #include <esp32s3/spiram.h>
 
 #include "app_config.h"
+#include "features/e2_hallway/e2_hallway.h"
+#include "gpio_config.h"
 
 #if !defined(CONFIG_IDF_TARGET_ESP32S3)
 #error "This foundation requires an ESP32-S3 target"
@@ -14,13 +16,14 @@
 
 namespace {
 uint32_t lastHeartbeatMs = 0;
+e2::Hallway hallway;
 
 void printStartupDiagnostics() {
     // Arduino's getPsramSize() reports allocator totals, which exclude overhead.
     // Read chip capacity only after the core confirms PSRAM initialization.
     const uint32_t psramBytes = psramFound() ? esp_spiram_get_size() : 0;
     Serial.printf("\n=== %s ===\n", app_config::kProjectName);
-    Serial.printf("Firmware: %s | Round 1 foundation\n", app_config::kVersion);
+    Serial.printf("Firmware: %s | Round 2 E2 implementation\n", app_config::kVersion);
     Serial.printf("Chip: %s rev %u | cores: %u | CPU: %u MHz\n",
                   ESP.getChipModel(), static_cast<unsigned>(ESP.getChipRevision()),
                   static_cast<unsigned>(ESP.getChipCores()),
@@ -44,22 +47,27 @@ void printStartupDiagnostics() {
         psramBytes != app_config::kExpectedPsramBytes) {
         Serial.println("WARNING: memory mismatch; inspect board markings and configuration.");
     }
-    Serial.println("Required: E2 and M2 must use separate physical PIRs; GPIOs unassigned.");
-    Serial.println("Feature I/O and networking are not initialized in this round.");
+    Serial.printf("Provisional PIR GPIOs: E2=%u, M2=%u; separate physical devices required.\n",
+                  static_cast<unsigned>(board_pins::kE2Pir),
+                  static_cast<unsigned>(board_pins::kM2Pir));
+    Serial.printf("E2 hardware I/O: %s | M2/M6 outputs and networking not initialized.\n",
+                  hallway.hardwareIoEnabled() ? "enabled" : "disabled pending wiring review");
 }
 }  // namespace
 
 void setup() {
     Serial.begin(app_config::kSerialBaud);
-    // No wait for a serial client. No feature GPIO or actuator initialization.
+    // No wait for a serial client. E2 keeps its GPIOs untouched while I/O is disabled.
     printStartupDiagnostics();
     lastHeartbeatMs = millis();
-    // Future: initialize reviewed E2, M2 and M6 modules independently here.
+    hallway.begin(lastHeartbeatMs);
+    // Future: initialize reviewed M2 and M6 modules independently here.
 }
 
 void loop() {
     const uint32_t nowMs = millis();
-    // Future: poll each feature and network service in bounded steps using nowMs.
+    hallway.update(nowMs);
+    // Future: poll M2, M6 and network services in bounded steps using nowMs.
     // E2 must remain local; network callbacks must not drive actuators directly.
 
     // Unsigned subtraction remains valid when millis() rolls over.

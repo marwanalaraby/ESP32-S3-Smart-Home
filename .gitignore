@@ -11,6 +11,10 @@ dist/
 *.o
 *.a
 *.d
+*.exe
+*.obj
+*.pdb
+*.ilk
 
 # Editor state and temporary files
 .vscode/
