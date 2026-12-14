@@ -1,7 +1,7 @@
 # M2 - remote lighting control
 
-Reserved module boundary; no hardware or network logic is implemented in Round 1.
+Round 3 implements production manual/automatic logic, gated sensor polling and inhibited relay/RGB output boundaries. See `docs/m2-implementation.md` for API, defaults, precedence and verification.
 
-Own the dedicated M2 HC-SR501, KY-018 LDR, two-channel active-low relay and 15-pixel WS2812B strip. Never reuse the E2 PIR input or state. Future automatic/manual mode logic arbitrates validated dashboard commands and schedule events before applying safe outputs.
+Own GPIO6 PIR and GPIO1 LDR independently of E2 GPIO4. Keep requested/computed lighting separate from physical outputs, which remain Unknown. Manual settings are protected; Automatic requires valid calibrated darkness and fresh motion. Schedule events require Automatic mode and trusted time and cannot bypass sensor constraints.
 
-Before implementation: review GPIOs and voltages, relay reset/power-up behavior, strip level buffer, light calibration, mode precedence and clock validity. Keep Wi-Fi recovery outside this module; accept commands through an explicit module interface once its required data is known. Add bounded polling through `src/main.cpp`; no blocking sensor waits or relay control in HTTP callbacks.
+Sensor reads and relay/strip hardware remain disabled in `include/m2_hardware_config.h`; actual relay and RGB electrical drivers are deferred. The output boundary makes no GPIO, buffer or strip-library calls. No Wi-Fi, web server, NTP or scheduling service is implemented. Confirm the RBS16464 circuit, carrier, sensor calibration and strip electrical path before any later physical activation.

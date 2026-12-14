@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile and run the actual E2 state logic on the host without Arduino.
+"""Compile and run the actual E2 and M2 state logic without Arduino.
 
 Uses an existing MSVC, GNU, or Clang C++ compiler. MSVC environment activation
 is confined to child processes; no tools are installed or global settings changed.
@@ -172,67 +172,108 @@ def print_version(compiler):
     return 0
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--compiler", help="Existing cl.exe, g++, or clang++ executable")
-    arguments = parser.parse_args()
-    root = Path(__file__).resolve().parents[1]
-    feature = root / "src" / "features" / "e2_hallway"
-    sources = [feature / "e2_logic.cpp", root / "tests" / "test_e2_logic.cpp"]
+def run_suite(compiler, name, sources, includes, output):
+    print("\n=== " + name.upper() + " host tests ===", flush=True)
     for source in sources:
         if not source.is_file():
             print("Host test source is missing: " + str(source), file=sys.stderr)
             return 2
+    output.mkdir(parents=True, exist_ok=True)
+    executable = output / ("test_" + name + "_logic" + (".exe" if os.name == "nt" else ""))
+    if compiler.is_msvc:
+        command = [
+            compiler.path,
+            "/nologo",
+            "/std:c++14",
+            "/EHsc",
+            "/permissive-",
+            "/W4",
+            "/WX",
+        ]
+        command += ["/I" + str(path) for path in includes]
+        command += [str(path) for path in sources]
+        command += ["/Fe" + str(executable)]
+    else:
+        command = [
+            compiler.path,
+            "-std=c++11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-pedantic",
+        ]
+        command += ["-I" + str(path) for path in includes]
+        command += [str(path) for path in sources]
+        command += ["-o", str(executable)]
+    print("Build directory: " + str(output), flush=True)
+    print("Compile command: " + command_text(command), flush=True)
+    compiled = subprocess.run(
+        command, cwd=output, env=compiler.environment, check=False
+    )
+    if compiled.returncode:
+        return compiled.returncode
+    print("Test command: " + command_text([str(executable)]), flush=True)
+    print("Running named " + name.upper() + " state logic cases:", flush=True)
+    tested = subprocess.run(
+        [str(executable)], cwd=output, env=compiler.environment, check=False
+    )
+    return tested.returncode
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--compiler", help="Existing cl.exe, g++, or clang++ executable")
+    parser.add_argument(
+        "--suite", choices=("e2", "m2", "all"), default="all",
+        help="Select a suite; default runs both suites even if one fails",
+    )
+    arguments = parser.parse_args()
+    root = Path(__file__).resolve().parents[1]
+    e2_feature = root / "src" / "features" / "e2_hallway"
+    m2_feature = root / "src" / "features" / "m2_lighting"
+    output = root / ".pio" / "host-tests"
+    suites = [
+        (
+            "e2",
+            [e2_feature / "e2_logic.cpp", root / "tests" / "test_e2_logic.cpp"],
+            [root / "include", e2_feature],
+        ),
+        (
+            "m2",
+            [
+                m2_feature / "m2_logic.cpp",
+                m2_feature / "m2_outputs.cpp",
+                e2_feature / "e2_logic.cpp",
+                root / "tests" / "test_m2_logic.cpp",
+            ],
+            [root / "include", m2_feature, e2_feature],
+        ),
+    ]
     try:
         compiler = find_compiler(arguments.compiler)
         version_result = print_version(compiler)
         if version_result:
             return version_result
-        output = root / ".pio" / "host-tests"
-        output.mkdir(parents=True, exist_ok=True)
-        executable = output / ("test_e2_logic.exe" if os.name == "nt" else "test_e2_logic")
-        includes = [root / "include", feature]
-        if compiler.is_msvc:
-            command = [
-                compiler.path,
-                "/nologo",
-                "/std:c++14",
-                "/EHsc",
-                "/permissive-",
-                "/W4",
-                "/WX",
-            ]
-            command += ["/I" + str(path) for path in includes]
-            command += [str(path) for path in sources]
-            command += ["/Fe" + str(executable)]
-        else:
-            command = [
-                compiler.path,
-                "-std=c++11",
-                "-Wall",
-                "-Wextra",
-                "-Werror",
-                "-pedantic",
-            ]
-            command += ["-I" + str(path) for path in includes]
-            command += [str(path) for path in sources]
-            command += ["-o", str(executable)]
-        print("Build directory: " + str(output), flush=True)
-        print("Compile command: " + command_text(command), flush=True)
-        compiled = subprocess.run(
-            command, cwd=output, env=compiler.environment, check=False
-        )
-        if compiled.returncode:
-            return compiled.returncode
-        print("Test command: " + command_text([str(executable)]), flush=True)
-        print("Running named E2 state logic cases:", flush=True)
-        tested = subprocess.run(
-            [str(executable)], cwd=output, env=compiler.environment, check=False
-        )
-        return tested.returncode
     except (OSError, RuntimeError, UnicodeError) as error:
         print("Host test runner: " + str(error), file=sys.stderr)
         return 2
+    results = []
+    for name, sources, includes in suites:
+        if arguments.suite not in ("all", name):
+            continue
+        try:
+            code = run_suite(compiler, name, sources, includes, output / name)
+        except (OSError, RuntimeError, UnicodeError) as error:
+            print(name.upper() + " host runner: " + str(error), file=sys.stderr)
+            code = 2
+        results.append((name, code))
+    summary = "; ".join(name.upper() + " exit " + str(code) for name, code in results)
+    print("\nHost suite results: " + summary, flush=True)
+    for _, code in results:
+        if code:
+            return code
+    print("All selected host suites passed.", flush=True)
+    return 0
 
 
 if __name__ == "__main__":

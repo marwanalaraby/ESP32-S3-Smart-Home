@@ -1,6 +1,6 @@
 # Hardware and board configuration
 
-Updated Round 2, 2026-12-13; board configuration preserved from Round 1. This document records source-backed configuration and engineering decisions. No board, sensor, actuator, power supply, circuit, or wiring has been physically validated. A successful build establishes compiler compatibility only. See the [complete provisional GPIO map](gpio-map.md) and [electrical review](electrical-safety.md) for current allocation and pending checks.
+Updated Round 3, 2026-12-14; board configuration preserved from Round 1 and provisional allocation from Round 2. This document records source-backed configuration and engineering decisions. No board, sensor, actuator, power supply, circuit, or wiring has been physically validated. A successful build establishes compiler compatibility only. Round 3 adds relay vendor identification and prepares software control boundaries; it does not approve physical outputs. See the [complete provisional GPIO map](gpio-map.md) and [electrical review](electrical-safety.md) for current allocation and pending checks.
 
 ## Controller identification and memory
 
@@ -24,7 +24,7 @@ The authoritative project settings are in `platformio.ini`.
 | Arduino memory type | `qio_opi` | Quad-SPI flash plus Octal-SPI PSRAM SDK configuration. |
 | PSRAM enable | `-DBOARD_HAS_PSRAM` | Enable framework PSRAM initialization support. |
 | Serial | `115200`, `ARDUINO_USB_CDC_ON_BOOT=0` | Arduino `Serial` uses UART0, routed through the assumed carrier's CH343. |
-| Upload | `esptool`, 115200 baud | Conservative initial transfer rate; no upload has been authorized in Round 1. |
+| Upload | `esptool`, 115200 baud | Conservative initial transfer rate; no physical upload is part of Rounds 1-3. |
 | Upload / monitor port | Unspecified | Determine actual CH343 COM port from the connected board. |
 
 The generic PlatformIO manifest describes an N8 board **without PSRAM**. Its label does not describe the ordered N8R8 module. The explicit `qio_opi` and `BOARD_HAS_PSRAM` overrides are therefore necessary. The internal RAM figure shown in a build summary is not the external PSRAM capacity. Capacity is fixed by the module, not by a numeric PSRAM allocation setting. The firmware's eventual runtime diagnostics must be checked for an expected 8,388,608 bytes of flash and PSRAM; initialization failures or different capacities require investigation before feature integration. Sources: [pinned platform release](https://github.com/platformio/platform-espressif32/releases/tag/v6.13.0), [pinned board manifest](https://raw.githubusercontent.com/platformio/platform-espressif32/v6.13.0/boards/esp32-s3-devkitc-1.json), [Arduino 2.0.17 board memory options](https://raw.githubusercontent.com/espressif/arduino-esp32/2.0.17/boards.txt), [Arduino ESP32-S3 PlatformIO SDK selection](https://raw.githubusercontent.com/espressif/arduino-esp32/2.0.17/tools/platformio-build-esp32s3.py).
@@ -35,11 +35,11 @@ The standard partition table reserves application/update slots and a filesystem 
 
 The documented Waveshare carrier uses a CH334 hub to expose native ESP32-S3 USB and a CH343 USB-to-UART bridge from one USB-C connection. Native USB uses GPIO19/20; UART0 uses GPIO43/44. Identify the UART device by its CH343 name in Windows before setting a COM port. Native USB is an alternative requiring an explicit serial configuration change; with USB CDC enabled, `Serial` instead refers to native USB. Source: [Waveshare Arduino connection instructions](https://docs.waveshare.com/ESP32-S3-DEV-KIT-N8R8/Arduino).
 
-No driver installation is assumed necessary without a connected-device check. Driver requirements, USB enumeration, reset/boot behavior, serial output, and transfer reliability remain untested. Do not run an upload target during Round 1, even if a serial device appears. A later hardware session must first review board identity and disconnect actuators.
+No driver installation is assumed necessary without a connected-device check. Driver requirements, USB enumeration, reset/boot behavior, serial output, and transfer reliability remain untested. Do not run an upload target during Round 3, even if a serial device appears. A later hardware session must first review board identity and disconnect actuators.
 
 ## Pins and wiring status
 
-There is **no validated wiring diagram or final physical pinout**. Round 2 provisionally assigns all 15 signals in `include/gpio_config.h`; the default E2 hardware-I/O flag remains false pending carrier/wiring verification. Its full adapter is implemented, while relay, motor, strip, I2C and built-in LED GPIOs remain uninitialized. This replaces Round 1's unassigned peripheral map without changing the memory/serial configuration.
+There is **no validated wiring diagram or final physical pinout**. Round 2 provisionally assigns all 15 signals in `include/gpio_config.h`; the default E2 hardware-I/O flag remains false pending carrier/wiring verification. Its adapter is implemented, while relay, motor, strip, I2C and built-in LED GPIOs remain physically disabled. Round 3 M2 control logic does not approve relay output enablement or a strip RGB hardware backend. This replaces Round 1's unassigned peripheral map without changing the memory/serial configuration.
 
 | Pins / resource | Reservation or restriction for later design |
 | --- | --- |
@@ -55,6 +55,12 @@ There is **no validated wiring diagram or final physical pinout**. Round 2 provi
 The published Waveshare schematic places its onboard WS2812B on **GPIO38**. Generic DevKitC-1 built-in LED assumptions must not be used. Recheck against the delivered revision. Sources: [Waveshare schematic](https://files.waveshare.com/wiki/ESP32-S3-DEV-KIT-N8R8/ESP32-S3-DEV-KIT-N8R8-schematic.pdf), [Espressif module pin, supply, and boot configuration specifications](https://documentation.espressif.com/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf).
 
 Two physical HC-SR501 sensors are mandatory under the TA-approved condition: one owned by E2 and one independently owned by M2. Give them distinct GPIO assignments and independent state when wiring is reviewed. Sharing one PIR reading between both modules would violate that approval.
+
+## RBS16464 relay identification - Round 3
+
+The newly supplied relay identifier is **RBS16464**. Its [primary vendor page](https://www.roboter-bausatz.de/p/low-level-trigger-relais-2-channel-3.3v-3v) and [four-page vendor information PDF](https://www.roboter-bausatz.de/datasheet/RBS16464.pdf) identify MakerMind/EAN 4251755803958, describe a 3 V two-channel module with VCC/GND/two inputs, and state activation at 0 V. This is documentary identification and active-low intent, not confirmation of the received board or electrical compatibility.
+
+Neither source specifies a schematic, supply tolerance, coil power, input pull-up rail/current, or guaranteed reset-OFF behavior. The 3 V description does not establish acceptable 3.3 V tolerance, and gives no basis for applying 5 V. Identify the delivered module/coil markings and obtain or verify the missing electrical details before any GPIO connection, supply selection, or output enablement. GPIO21/47 remain provisional, with external default-off interfacing subject to review. The earlier hypothetical 5 V/0.36 W coil budget is **not an RBS16464 rating**; see the [electrical review](electrical-safety.md) for retained calculations and outstanding checks.
 
 ## SN74HCT125N replacement review
 
@@ -85,6 +91,6 @@ Future wiring prerequisites:
 
 The supplied inventory specifies a regulated 5 V, 3 A supply, 15-LED strip, stepper, two-channel relay, hallway LEDs, sensors, 330 ohm resistors, bulk capacitor, and connection hardware. This is an inventory description, not a measured or completed power design. Worst-case combined current, motor current, strip full-white demand, relay consumption, wiring ratings, voltage drop, and startup transients have not been established. A component-by-component power budget and measurements are required before concurrent operation.
 
-The project engineering boundary is a **5 V-only actuator/lighting prototype with 3.3 V controller logic; no mains switching**. Design relay loads and motor power separately from GPIO drive. Do not power motors or the LED strip from ESP32 GPIOs. Review the board's 5 V power path before combining USB and external power to avoid unintended backfeeding. Confirm capacitor polarity, protective wiring, external default-off states, sensor output voltages, limit-switch wiring, and motor stall/travel behavior in the next hardware review.
+The project engineering boundary is a **low-voltage DC prototype, nominal 5 V distribution with appropriate lower-voltage branches and 3.3 V controller logic; no mains switching**. RBS16464 must not be treated as a 5 V module. Its supply and current requirements remain unresolved. Design relay loads and motor power separately from GPIO drive. Do not power motors or the LED strip from ESP32 GPIOs. Review the board's 5 V power path before combining USB and external power to avoid unintended backfeeding. Confirm capacitor polarity, protective wiring, external default-off states, sensor output voltages, limit-switch wiring, and motor stall/travel behavior in the next hardware review.
 
-These are engineering constraints for safe implementation, not additional university feature requirements. No final relay off-state guarantee, motor stopping behavior, sensor calibration, or electrical validation is claimed in Round 1.
+These are engineering constraints for safe implementation, not additional university feature requirements. No final relay off-state guarantee, motor stopping behavior, sensor calibration, or electrical validation is claimed through Round 3. All physical checks remain pending.

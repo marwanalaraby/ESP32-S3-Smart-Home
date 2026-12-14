@@ -1,5 +1,21 @@
 # Verification records
 
+## Round 3 - December 14, 2026
+
+**All software checks passed: 22 unchanged E2 cases plus 45 M2 cases, zero failures. Firmware compilation and the 15-signal GPIO check passed. No physical test or firmware upload occurred.**
+
+| Actual command from repository root | Result |
+| --- | --- |
+| `python tools/run_host_tests.py` | Exit 0; E2 22/22 and M2 45/45, total 67; existing MSVC 19.51.36263 with strict warnings treated as errors |
+| `python tools/check_gpio_map.py` | Exit 0; all 15 source/document assignments match, are unique and preserve separate PIR4/6 |
+| `python -m platformio run -e waveshare_n8r8` | Exit 0; SUCCESS; 23.29 seconds |
+
+Firmware used 18,788/327,680 bytes internal RAM (5.7%) and 271,905/3,342,336 bytes application flash (8.1%). The build compiled E2, M2 core/sensor/output boundaries and main, linked the ELF and generated the ESP32-S3 image. No compiler warnings or errors were reported. The PlatformIO configuration, GPIO header, E2 implementation/configuration and original E2 test file remain unchanged from approved commit `94749629aea4df8b702d240c566b615ecb0442f7`. No development dependency or firmware library was installed.
+
+M2 tests exercise production logic, actual inhibited outputs and the actual E2/M2 cores together. They cover all 20 requested categories and additional validity/boundary cases. Review corrected short-timeout handling of valid cached HIGH, stale-gap hysteresis recovery, and permanently invalidated stale frames across later counter wrap; passing regressions cover these paths. See [M2 implementation](m2-implementation.md) for API, policies and evidence limits. Earlier E2 and Round 1 evidence is retained below.
+
+All E2/M2 hardware gates remain false. M2 disabled sensor frames explicitly report unavailable; its relay/strip boundaries make no GPIO, buffer or data calls and report physical Unknown even after an OFF request. Actual relay/strip electrical drivers are not implemented. Network services, full civil-time scheduling and M6 remain deferred. Build/test success establishes none of the pending electrical measurements or physical feature acceptance.
+
 ## Round 2 - December 13, 2026
 
 **E2 software tests and firmware compilation passed. Physical hardware remains untested.** The original `platformio.ini` is unchanged from Round 1; no new development dependency was installed.

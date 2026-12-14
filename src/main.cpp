@@ -5,6 +5,7 @@
 
 #include "app_config.h"
 #include "features/e2_hallway/e2_hallway.h"
+#include "features/m2_lighting/m2_lighting.h"
 #include "gpio_config.h"
 
 #if !defined(CONFIG_IDF_TARGET_ESP32S3)
@@ -17,13 +18,14 @@
 namespace {
 uint32_t lastHeartbeatMs = 0;
 e2::Hallway hallway;
+m2::Lighting roomLighting;
 
 void printStartupDiagnostics() {
     // Arduino's getPsramSize() reports allocator totals, which exclude overhead.
     // Read chip capacity only after the core confirms PSRAM initialization.
     const uint32_t psramBytes = psramFound() ? esp_spiram_get_size() : 0;
     Serial.printf("\n=== %s ===\n", app_config::kProjectName);
-    Serial.printf("Firmware: %s | Round 2 E2 implementation\n", app_config::kVersion);
+    Serial.printf("Firmware: %s | Round 3 M2 lighting logic\n", app_config::kVersion);
     Serial.printf("Chip: %s rev %u | cores: %u | CPU: %u MHz\n",
                   ESP.getChipModel(), static_cast<unsigned>(ESP.getChipRevision()),
                   static_cast<unsigned>(ESP.getChipCores()),
@@ -50,8 +52,10 @@ void printStartupDiagnostics() {
     Serial.printf("Provisional PIR GPIOs: E2=%u, M2=%u; separate physical devices required.\n",
                   static_cast<unsigned>(board_pins::kE2Pir),
                   static_cast<unsigned>(board_pins::kM2Pir));
-    Serial.printf("E2 hardware I/O: %s | M2/M6 outputs and networking not initialized.\n",
+    Serial.printf("E2 hardware I/O: %s | M2 outputs inhibited; M6/networking deferred.\n",
                   hallway.hardwareIoEnabled() ? "enabled" : "disabled pending wiring review");
+    Serial.printf("M2 sensor reads: %s | relay/strip physical state: unknown\n",
+                  roomLighting.sensorReadingsEnabled() ? "enabled" : "disabled");
 }
 }  // namespace
 
@@ -61,13 +65,15 @@ void setup() {
     printStartupDiagnostics();
     lastHeartbeatMs = millis();
     hallway.begin(lastHeartbeatMs);
-    // Future: initialize reviewed M2 and M6 modules independently here.
+    roomLighting.begin(lastHeartbeatMs);
+    // Future: initialize reviewed M6 module independently here.
 }
 
 void loop() {
     const uint32_t nowMs = millis();
     hallway.update(nowMs);
-    // Future: poll M2, M6 and network services in bounded steps using nowMs.
+    roomLighting.update(nowMs);
+    // Future: poll M6 and network services in bounded steps using nowMs.
     // E2 must remain local; network callbacks must not drive actuators directly.
 
     // Unsigned subtraction remains valid when millis() rolls over.

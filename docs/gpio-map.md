@@ -1,6 +1,6 @@
 # Provisional GPIO map - Round 2
 
-Reviewed December 13, 2026. **None of these assignments has been physically verified.** This is a simultaneous allocation for the 15 E2/M2/M6 signals on the documented Waveshare N8R8 carrier, subject to confirming the delivered board/revision. Numbers mean **GPIO**, not header position. `include/gpio_config.h` is the code authority; `python tools/check_gpio_map.py` compares this table to it.
+Allocation reviewed December 13 and preserved in Round 3 on December 14, 2026. **None of these assignments has been physically verified.** This is a simultaneous allocation for the 15 E2/M2/M6 signals on the documented Waveshare N8R8 carrier, subject to confirming the delivered board/revision. Numbers mean **GPIO**, not header position. `include/gpio_config.h` is the code authority; `python tools/check_gpio_map.py` compares this table to it.
 
 The published carrier exposes the selected signals and uses GPIO38 for its onboard RGB LED. GPIO47 is in the 3.3 V domain for the documented N8R8 variant. [Waveshare overview](https://docs.waveshare.com/ESP32-S3-DEV-KIT-N8R8), [carrier schematic](https://files.waveshare.com/wiki/ESP32-S3-DEV-KIT-N8R8/ESP32-S3-DEV-KIT-N8R8-schematic.pdf)
 
@@ -8,7 +8,7 @@ The published carrier exposes the selected signals and uses GPIO38 for its onboa
 
 R1: the SoC datasheet lists a typical brief LOW power-up glitch for GPIO1-17. This can occur before application code. R2: GPIO21/47 are absent from that glitch table; this is **not** a guarantee of an inactive relay at reset. Neither label promises a safe state during all reset/power sequences. A firmware output latch is only applied after startup. [Espressif SoC datasheet, pin/reset tables](https://documentation.espressif.com/esp32-s3_datasheet_en.pdf)
 
-The table's pulls are **proposed electrical design**, not installed components or tested circuit behavior. Current firmware only configures E2 when its explicit I/O-enable setting is true; default is false. No M2/M6 pin is initialized.
+The table's pulls are **proposed electrical design**, not installed or tested behavior. E2 I/O and M2 sensor reads are behind separate false enable flags. M2 relay/strip backends remain inhibited and M6 unimplemented. Default firmware initializes no feature GPIO; later M2 sensor code uses only GPIO6/1. Relay21/47 and strip7 have no active electrical backend.
 
 ## Allocation
 
