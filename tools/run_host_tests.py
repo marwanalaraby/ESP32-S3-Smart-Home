@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile and run the actual E2 and M2 state logic without Arduino.
+"""Compile and run actual E2, M2 and M6 production components without Arduino.
 
 Uses an existing MSVC, GNU, or Clang C++ compiler. MSVC environment activation
 is confined to child processes; no tools are installed or global settings changed.
@@ -224,13 +224,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--compiler", help="Existing cl.exe, g++, or clang++ executable")
     parser.add_argument(
-        "--suite", choices=("e2", "m2", "all"), default="all",
-        help="Select a suite; default runs both suites even if one fails",
+        "--suite", choices=("e2", "m2", "m6", "m6_inputs", "m6_motor",
+                            "m6_bh1750", "m6_logic", "all"), default="all",
+        help="Select a suite or all M6 suites; default runs every suite even if one fails",
     )
     arguments = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     e2_feature = root / "src" / "features" / "e2_hallway"
     m2_feature = root / "src" / "features" / "m2_lighting"
+    m6_feature = root / "src" / "features" / "m6_curtains"
     output = root / ".pio" / "host-tests"
     suites = [
         (
@@ -248,6 +250,38 @@ def main():
             ],
             [root / "include", m2_feature, e2_feature],
         ),
+        (
+            "m6_inputs",
+            [m6_feature / "m6_inputs.cpp", root / "tests" / "test_m6_inputs.cpp"],
+            [root / "include", m6_feature],
+        ),
+        (
+            "m6_motor",
+            [m6_feature / "m6_motor.cpp", root / "tests" / "test_m6_motor.cpp"],
+            [root / "include", m6_feature],
+        ),
+        (
+            "m6_bh1750",
+            [
+                m6_feature / "m6_inputs.cpp",
+                m6_feature / "m6_bh1750.cpp",
+                root / "tests" / "test_m6_bh1750.cpp",
+            ],
+            [root / "include", m6_feature],
+        ),
+        (
+            "m6_logic",
+            [
+                m6_feature / "m6_inputs.cpp",
+                m6_feature / "m6_motor.cpp",
+                m6_feature / "m6_logic.cpp",
+                e2_feature / "e2_logic.cpp",
+                m2_feature / "m2_logic.cpp",
+                m2_feature / "m2_outputs.cpp",
+                root / "tests" / "test_m6_logic.cpp",
+            ],
+            [root / "include", m6_feature, e2_feature, m2_feature],
+        ),
     ]
     try:
         compiler = find_compiler(arguments.compiler)
@@ -259,7 +293,9 @@ def main():
         return 2
     results = []
     for name, sources, includes in suites:
-        if arguments.suite not in ("all", name):
+        if arguments.suite not in ("all", name) and not (
+            arguments.suite == "m6" and name.startswith("m6_")
+        ):
             continue
         try:
             code = run_suite(compiler, name, sources, includes, output / name)

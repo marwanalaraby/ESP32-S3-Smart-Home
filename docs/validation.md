@@ -1,5 +1,25 @@
 # Verification records
 
+## Round 4 - December 14, 2026
+
+**All software checks passed: 182 host cases, zero failures, including unchanged E2 22 and M2 45. Firmware compilation and all 15 GPIO checks passed. No physical test, firmware upload, I2C transaction or actuator energization occurred.** Earlier records below describe their respective rounds.
+
+| Actual command from repository root | Result |
+| --- | --- |
+| `python tools/run_host_tests.py` | Exit 0; E2 22, M2 45, M6 inputs 34, motor 24, BH1750 protocol 10, FSM/integration 47; total 182 |
+| `python tools/check_gpio_map.py` | Exit 0; all 15 source/document assignments match and are unique; PIR GPIO4/6 remain separate |
+| `python -m platformio run -e waveshare_n8r8` | Exit 0; SUCCESS; final incremental rebuild 7.29 seconds |
+
+The host workflow used existing MSVC 19.51.36263 with `/std:c++14 /permissive- /W4 /WX /EHsc`; production code is compiled directly. Firmware uses 19,140/327,680 bytes internal RAM (5.8%) and 277,025/3,342,336 bytes application flash (8.3%). There were no compiler warnings/errors in the final build. Bundled Wire is supplied by the existing pinned Arduino framework; no development dependency or firmware library was installed.
+
+The approved starting commit was `93ffed866e39d56318ae95933b10286837cd24de`, initially clean and synchronized with main. PlatformIO settings, all 15 source GPIO assignments, E2/M2 source/configuration and their original test files remain unchanged. `main.cpp` adds an independent M6 lifecycle and keeps existing diagnostics/heartbeat; project version becomes `0.4.0-round4`.
+
+M6 tests cover the pure FSM, limit/light qualification, actual acquisition protocol, logical half-step planner, inhibited backend and multi-feature independence. Review added regressions for cached snapshots failing to renew freshness, post-I2C elapsed deadlines inhibiting the next planner phase, malformed qualified limits, exact timing boundaries, rollover and stale evidence that must not revive. Native integration exercises production components; the Arduino wrapper is cross-compiled but not executed by host tests. See [M6 implementation](m6-implementation.md) for API, transition rules, test scope and limitations. Full command output is retained with the external completion report.
+
+BH1750/limit physical acquisition is false; direction verification is false; homing direction is unconfigured. Motor hardware enablement is compile-time prohibited and the backend implements no electrical output. Physical state remains Unknown. Limit-switch evidence cannot distinguish all wiring failures, logical steps are not travel calibration, and the schedule ID ledger is RAM-only. Conditional Wire transaction timeout does not bound mutex waits, so future hardware use requires exclusive bus ownership and latency measurements.
+
+The original PDF is unchanged (SHA-256 `CA6B1B41A9B215146BD9FE39640897AF87D4C6F67490D0658612DEF73E22D891`). No source PDF, credential, generated binary or unrelated personal file is part of the repository. Network/dashboard/time-service integration, electrical driver implementation, commissioning and university physical acceptance remain pending. No result here establishes mechanical or electrical safety.
+
 ## Round 3 - December 14, 2026
 
 **All software checks passed: 22 unchanged E2 cases plus 45 M2 cases, zero failures. Firmware compilation and the 15-signal GPIO check passed. No physical test or firmware upload occurred.**

@@ -2,7 +2,7 @@
 
 University Embedded System Architecture project, Berlin Winter 2026. One ESP32-S3 integrates hallway lighting, remote room lighting and smart curtains. The official `Project.pdf` is the requirements source; see [requirements tracking](docs/requirements.md) for page references, grading and the distinction between university requirements, the reported TA approval and engineering decisions.
 
-**Status: Round 3 adds M2 production control logic and inhibited sensor/output adapters. No firmware has been uploaded or physically tested.** E2 remains intact. All hardware gates default to disabled, and M2 physical outputs report Unknown. Wi-Fi, dashboard, scheduling service and M6 remain deferred. See [validation](docs/validation.md), [E2 tests](docs/e2-testing.md) and [M2 implementation](docs/m2-implementation.md) for actual verification results.
+**Status: Round 4 adds the complete hardware-independent M6 curtain controller, sensor qualification, logical step planner and inhibited motor boundary. All 182 host tests and the ESP32-S3 build pass. No firmware has been uploaded or physically tested.** E2 and M2 remain intact. All hardware gates default to disabled; physical M2/M6 outputs remain Unknown. Wi-Fi, dashboard, shared time/scheduling service and electrical actuator drivers remain deferred. See [validation](docs/validation.md), [E2 tests](docs/e2-testing.md), [M2 implementation](docs/m2-implementation.md) and [M6 implementation](docs/m6-implementation.md).
 
 ## Selected features
 
@@ -19,6 +19,8 @@ Controller: ordered Waveshare ESP32-S3-WROOM-1-N8R8 development board, expected 
 All 15 signals now have a [provisional GPIO allocation](docs/gpio-map.md), with source/document consistency checks. E2 uses GPIO4/5 and M2's separate PIR uses GPIO6. The [electrical review](docs/electrical-safety.md) records component compatibility, conditional current estimates and hardware blockers; this is not a physically verified wiring plan.
 
 M2 now supports validated manual relay/strip requests, RGB/brightness, automatic motion-plus-darkness control, LDR hysteresis, sensor freshness and mode-aware schedule requests. Requested/computed states are separate from physical feedback. Actual relay and WS2812B drivers remain deferred; no output library, GPIO initialization or data transmission was added for them. The identified RBS16464 vendor calls it a 3 V module; its electrical interface is still unverified.
+
+M6 supports Manual Open/Close/Stop, automatic light hysteresis/dwell/cooldown, trusted-time schedule requests, explicit bounded homing, raw endpoint inhibition before debounce, latched faults and explicit recovery. It starts with unknown position. BH1750 acquisition is a testable timed action protocol; physical I2C and limit reads remain disabled. Motor GPIO operation is absent and compile-time inhibited, direction is unverified and homing direction unconfigured. Logical step counts never imply physical position.
 
 ## Development environment
 
@@ -47,20 +49,22 @@ python -m platformio run -e waveshare_n8r8
 
 `pio` is absent from this computer's PATH, so `python -m platformio` is the verified command. On another computer with PlatformIO Core on PATH, `pio run -e waveshare_n8r8` is equivalent. The first build requires internet access for managed tool packages; the board does not need to be attached. Binaries are generated in ignored `.pio/build/waveshare_n8r8/`.
 
-No upload is authorized in Round 3. After board identification, wiring review and approval of a future physical test, use the actual CH343 COM port for UART monitoring at 115200 baud. Do not select the Bluetooth COM ports or assume a native USB CDC port is UART0. Boot diagnostics remain expected behavior until physically observed.
+No upload is authorized in Round 4. After board identification, wiring review and approval of a future physical test, use the actual CH343 COM port for UART monitoring at 115200 baud. Do not select the Bluetooth COM ports or assume a native USB CDC port is UART0. Boot diagnostics remain expected behavior until physically observed.
 
-## Host verification and E2 configuration
+## Host verification and configuration
 
 ```powershell
 python tools/run_host_tests.py
 python tools/check_gpio_map.py
 ```
 
-The host runner compiles the actual E2 and M2 production cores with an existing MSVC, GNU or Clang compiler, including the inhibited M2 output boundary. It retains the original 22 E2 tests and also tests E2/M2 independence. This computer's MSVC 19.51.36263 is discovered automatically; activation affects child processes only. No Arduino simulation, Wi-Fi connection or new dependency is required. Generated files stay under ignored `.pio/host-tests/e2/` and `/m2/`. Optional `--suite e2` or `--suite m2` selects one suite; default runs both.
+The host runner compiles actual E2, M2 and M6 production components with an existing MSVC, GNU or Clang compiler, including inhibited output boundaries and multi-feature independence checks. Results: E2 22, M2 45, M6 inputs 34, motor 24, BH1750 protocol 10 and FSM/integration 47; total 182, zero failures. This computer's MSVC 19.51.36263 is discovered automatically; activation affects child processes only. No Arduino simulation, Wi-Fi connection or new dependency is required. Generated files stay under ignored `.pio/host-tests/<suite>/`. Optional `--suite e2`, `--suite m2` or `--suite m6` selects a feature; default runs every suite.
 
 `include/e2_config.h` defaults to 10 seconds inactivity, 60 seconds ignored PIR warm-up and `kHardwareIoEnabled=false`. The timeout is refreshed on every HIGH after warm-up, so sustained/repeated motion stays lit. LOW expires relative to the last HIGH using rollover-safe timing. The defaults are engineering choices, not university-specified numeric values. Do not enable GPIO I/O until the provisional pinout, actual PIR signal and one-LED resistor circuit have been reviewed. Disabled status is not a physical sensor reading.
 
 M2's `defaultConfig()` uses 10 seconds inactivity, 60 seconds PIR warm-up, 100 ms polling and 1 second freshness. Candidate LDR center 1800 / margin 200 and DarkWhenHigher polarity are **uncalibrated**, with calibration confirmation false. Automatic output requires valid sensors and confirmed calibration. `include/m2_hardware_config.h` disables sensor reads and both output backends; enabling a deferred output backend fails a compile-time guard. See [M2 policies/API](docs/m2-implementation.md) before changing settings.
+
+M6's engineering defaults include 30 s motion / 15 s homing deadlines, 250 ms reversal settling, 2 s light stability, 5 s cooldown, 100/500 lux hysteresis and a 4,096-phase logical cap at 3 ms intervals. Limit wiring and motor direction are unverified, homing direction unconfigured and driver unavailable. Fresh credible endpoint evidence is mandatory for automatic/scheduled starts. See [M6 policies/API](docs/m6-implementation.md), including the RAM-only schedule replay ledger and hardware commissioning prerequisites.
 
 ## Repository layout
 
@@ -70,10 +74,11 @@ include/app_config.h           Project identity and diagnostic constants
 include/gpio_config.h          Provisional allocation and conflict assertions
 include/e2_config.h            E2 timing defaults and disabled hardware gate
 include/m2_hardware_config.h   M2 sensor/output inhibition and backend guards
-src/main.cpp                   Diagnostics, E2/M2 lifecycles and bounded heartbeat
+include/m6_hardware_config.h   M6 acquisition gates and motor activation guard
+src/main.cpp                   Diagnostics, E2/M2/M6 lifecycles and bounded heartbeat
 src/features/e2_hallway/        Pure E2 logic and Arduino I/O adapter
 src/features/m2_lighting/       M2 core, sensor adapter and inhibited outputs
-src/features/m6_curtains/       M6 ownership and integration notes
+src/features/m6_curtains/       M6 core, input/protocol logic, planner and inhibited output
 docs/requirements.md           Source requirements, status and grading
 docs/architecture.md           Boundaries, integration and control decisions
 docs/hardware-and-board.md     Board assumptions and electrical prerequisites
@@ -83,12 +88,14 @@ docs/gpio-map.md               All 15 provisional signals and E2 wiring referenc
 docs/electrical-safety.md      Electrical review and unresolved hardware blockers
 docs/e2-testing.md             Timing policy and actual host-test results
 docs/m2-implementation.md      M2 API, modes, calibration and schedule policy
+docs/m6-implementation.md      M6 FSM, homing, inputs, motor and recovery policies
 tests/test_e2_logic.cpp        Hardware-independent behavioral tests
 tests/test_m2_logic.cpp        M2 production logic/output and independence tests
+tests/test_m6_*.cpp            Input, motor, BH1750 protocol and FSM/integration suites
 tools/                        Native test runner and GPIO consistency checker
 ```
 
-E2 and M2 have independent implemented cores and adapters. M6 retains a planned boundary and future integration point. No generic feature framework or third-party firmware library was introduced.
+E2, M2 and M6 have independent implemented cores and adapters. No generic feature framework or additional third-party firmware library was introduced. M6 uses the Wire library bundled with the pinned Arduino framework.
 
 ## Credentials and collaboration
 
@@ -100,7 +107,7 @@ Never place real Wi-Fi credentials, access tokens or passwords in tracked source
 
 1. Confirm board/module markings, power distribution, logic voltages, provisional GPIO allocation and inactive relay states. Identify the exact relay supply/input circuit and acquire missing bypass/bias components. Validate the board alone with all loads disconnected under a separately reviewed test.
 2. Bench-test the implemented E2 using its own PIR and one LED/resistor after approving I/O enablement; characterize the independent M2 PIR/LDR and M6 BH1750/limit inputs.
-3. Implement M6's sensor/endpoint-aware software, then verified M2 electrical backends and bounded motor control under approved hardware procedures. Add Wi-Fi recovery, trusted civil time, the shared dashboard and full scheduling service incrementally; preserve the tested M2 mode/precedence rules.
+3. Implement reviewed M2 electrical backends and the M6 electrical motor driver under approved hardware procedures. Add Wi-Fi recovery, trusted civil time, the shared dashboard and full scheduling service incrementally; preserve tested mode/precedence, STOP, freshness and replay policies.
 4. Integrate and record real tests. Produce the Fritzing/KiCad wiring diagram, 5-10 page final report and live demo evidence.
 
-The PDF sets submission for **December 17, 2026** and evaluation for **December 18, 2026**. Optional bonus work is outside Rounds 1-3. Compilation and host tests do not complete the assessed physical features.
+The PDF sets submission for **December 17, 2026** and evaluation for **December 18, 2026**. Optional bonus work is outside Rounds 1-4. Compilation and host tests do not complete the assessed physical features.
