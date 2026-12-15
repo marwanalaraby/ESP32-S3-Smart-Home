@@ -2,12 +2,14 @@
 #include <esp_arduino_version.h>
 #include <esp_system.h>
 #include <esp32s3/spiram.h>
+#include <esp_timer.h>
 
 #include "app_config.h"
 #include "features/e2_hallway/e2_hallway.h"
 #include "features/m2_lighting/m2_lighting.h"
 #include "features/m6_curtains/m6_curtains.h"
 #include "gpio_config.h"
+#include "network/network_service.h"
 
 #if !defined(CONFIG_IDF_TARGET_ESP32S3)
 #error "This foundation requires an ESP32-S3 target"
@@ -21,13 +23,15 @@ uint32_t lastHeartbeatMs = 0;
 e2::Hallway hallway;
 m2::Lighting roomLighting;
 m6::Curtains curtains;
+dashboard::NetworkService network;
+uint32_t lastStatusMs = 0;
 
 void printStartupDiagnostics() {
     // Arduino's getPsramSize() reports allocator totals, which exclude overhead.
     // Read chip capacity only after the core confirms PSRAM initialization.
     const uint32_t psramBytes = psramFound() ? esp_spiram_get_size() : 0;
     Serial.printf("\n=== %s ===\n", app_config::kProjectName);
-    Serial.printf("Firmware: %s | Round 4 M6 curtain logic\n", app_config::kVersion);
+    Serial.printf("Firmware: %s | Round 5 local dashboard\n", app_config::kVersion);
     Serial.printf("Chip: %s rev %u | cores: %u | CPU: %u MHz\n",
                   ESP.getChipModel(), static_cast<unsigned>(ESP.getChipRevision()),
                   static_cast<unsigned>(ESP.getChipCores()),
@@ -54,7 +58,7 @@ void printStartupDiagnostics() {
     Serial.printf("Provisional PIR GPIOs: E2=%u, M2=%u; separate physical devices required.\n",
                   static_cast<unsigned>(board_pins::kE2Pir),
                   static_cast<unsigned>(board_pins::kM2Pir));
-    Serial.printf("E2 hardware I/O: %s | M2/M6 outputs inhibited; networking deferred.\n",
+    Serial.printf("E2 hardware I/O: %s | M2/M6 outputs inhibited; network configured locally.\n",
                   hallway.hardwareIoEnabled() ? "enabled" : "disabled pending wiring review");
     Serial.printf("M2 sensor reads: %s | relay/strip physical state: unknown\n",
                   roomLighting.sensorReadingsEnabled() ? "enabled" : "disabled");
@@ -69,6 +73,7 @@ void setup() {
     hallway.begin(lastHeartbeatMs);
     roomLighting.begin(lastHeartbeatMs);
     curtains.begin(lastHeartbeatMs);
+    network.begin();
 }
 
 void loop() {
@@ -76,8 +81,31 @@ void loop() {
     hallway.update(nowMs);
     roomLighting.update(nowMs);
     curtains.update(nowMs);
-    // Future: poll reviewed network services in bounded steps using nowMs.
-    // E2 must remain local; network callbacks must not drive actuators directly.
+    // The loop is the only controller owner. Network tasks only enqueue/copy;
+    // shared access here is always zero-wait. Recheck epoch at dispatch start.
+    dashboard::Pending command;
+    if (network.take(millis(), command) && network.current(command)) {
+        const auto result = dashboard::dispatch(command.command, millis(), hallway,
+                                                roomLighting.control(), curtains.control());
+        network.finish(command, result);
+        // Apply controller STOP/changed intent through existing owners before
+        // snapshot work. Never duplicate actuator logic in the network layer.
+        hallway.update(millis()); roomLighting.update(millis()); curtains.update(millis());
+    }
+    const uint32_t statusMs = millis();
+    if (static_cast<uint32_t>(statusMs - lastStatusMs) >= 250) {
+        lastStatusMs = statusMs;
+        dashboard::Snapshot snapshot = {};
+        snapshot.firmware = app_config::kVersion;
+        snapshot.uptimeMs = static_cast<uint64_t>(esp_timer_get_time()) / 1000U;
+        snapshot.freeHeap = ESP.getFreeHeap(); snapshot.freePsram = ESP.getFreePsram();
+        snapshot.hallway = hallway.status(); snapshot.hallwayTimeout = hallway.timeoutMs();
+        snapshot.hallwayHardware = hallway.hardwareIoEnabled();
+        snapshot.lighting = roomLighting.status(); snapshot.lightingConfig = roomLighting.control().config();
+        snapshot.lightingOutput = roomLighting.outputStatus();
+        snapshot.curtains = curtains.status(); snapshot.motorOutput = curtains.outputStatus();
+        network.publish(snapshot);
+    }
 
     // Unsigned subtraction remains valid when millis() rolls over.
     if (static_cast<uint32_t>(nowMs - lastHeartbeatMs) >=

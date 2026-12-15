@@ -225,7 +225,7 @@ def main():
     parser.add_argument("--compiler", help="Existing cl.exe, g++, or clang++ executable")
     parser.add_argument(
         "--suite", choices=("e2", "m2", "m6", "m6_inputs", "m6_motor",
-                            "m6_bh1750", "m6_logic", "all"), default="all",
+                            "m6_bh1750", "m6_logic", "net_policy", "network_commands", "network_status", "all"), default="all",
         help="Select a suite or all M6 suites; default runs every suite even if one fails",
     )
     arguments = parser.parse_args()
@@ -233,6 +233,8 @@ def main():
     e2_feature = root / "src" / "features" / "e2_hallway"
     m2_feature = root / "src" / "features" / "m2_lighting"
     m6_feature = root / "src" / "features" / "m6_curtains"
+    network = root / "src" / "network"
+    json_include = root / ".pio" / "libdeps" / "waveshare_n8r8" / "ArduinoJson" / "src"
     output = root / ".pio" / "host-tests"
     suites = [
         (
@@ -283,6 +285,17 @@ def main():
             [root / "include", m6_feature, e2_feature, m2_feature],
         ),
     ]
+    for name in ("net_policy", "network_commands", "network_status"):
+        sources = [network / "net_policy.cpp"] if name == "net_policy" else [
+            network / "commands.cpp", e2_feature / "e2_logic.cpp",
+            m2_feature / "m2_logic.cpp", m6_feature / "m6_logic.cpp"]
+        if name == "network_status":
+            sources += [network / "status_json.cpp", m2_feature / "m2_outputs.cpp", m6_feature / "m6_motor.cpp"]
+        sources += [root / "tests" / ("test_" + name + ".cpp")]
+        suites.append((name, sources, [root / "include", network, e2_feature, m2_feature, m6_feature, json_include]))
+    if arguments.suite in ("all", "network_commands", "network_status") and not (json_include / "ArduinoJson.h").is_file():
+        print("Install the pinned JSON dependency first: python -m platformio pkg install -e waveshare_n8r8", file=sys.stderr)
+        return 2
     try:
         compiler = find_compiler(arguments.compiler)
         version_result = print_version(compiler)

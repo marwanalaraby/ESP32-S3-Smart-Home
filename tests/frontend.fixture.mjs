@@ -1,0 +1,22 @@
+// Synthetic browser/API contract fixture only. This is not device evidence,
+// production dashboard fallback data, or a credential provisioned on hardware.
+export function makeStatus() {
+  return {
+    schema: 1, session: '0123456789abcdef0123456789abcdef', sequence: 1,
+    system: { firmware: 'Browser fixture · not a device', uptime_ms: 12345000, free_heap: 187000, free_psram: 8000000, hardware_ready: false },
+    network: { state: 'connected', connected: true, ip: '192.0.2.10', epoch: 1, retry_ms: 0 },
+    e2: { initialized: true, phase: 'ready', motion: null, light_logical: false, timeout_ms: 10000,
+      hardware_enabled: false, sensor_available: false, sensor_valid: false, physical: 'unknown' },
+    m2: { initialized: true, mode: 'manual', pir: { available: false, valid: false, warming: true, motion: null },
+      ldr: { available: false, valid: false, raw: null, ambient: 'unknown', calibrated: false },
+      requested: { relay1: false, relay2: false, strip: false, red: 255, green: 255, blue: 255, brightness: 64 },
+      computed: { relay1: false, relay2: false, strip: false, red: 255, green: 255, blue: 255, brightness: 64 },
+      physical: { relay1: 'unknown', relay2: 'unknown', strip: 'unknown', feedback_available: false, hardware_enabled: false } },
+    m6: { initialized: true, mode: 'manual', state: 'unknown_position', position: 'unknown', lux: null,
+      light: { available: false, valid: false, fresh: false },
+      limits: { available: false, valid: false, fresh: false, debounced: false, open: null, closed: null, endpoint: 'unknown' },
+      motor: { direction: 'stopped', energize: false, driver_available: false }, fault: 'none', reason: 'limits_unavailable', stop_hold: false,
+      physical: { state: 'unknown', hardware_enabled: false, driver_implemented: false, transmission_attempted: false } },
+    results: [],
+  };
+}

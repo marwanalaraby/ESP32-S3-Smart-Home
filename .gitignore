@@ -46,3 +46,8 @@ platformio.local.ini
 *.key
 *.p12
 *.pfx
+
+# Optional local frontend verification dependencies and generated reports
+node_modules/
+test-results/
+playwright-report/

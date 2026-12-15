@@ -2,7 +2,7 @@
 
 University Embedded System Architecture project, Berlin Winter 2026. One ESP32-S3 integrates hallway lighting, remote room lighting and smart curtains. The official `Project.pdf` is the requirements source; see [requirements tracking](docs/requirements.md) for page references, grading and the distinction between university requirements, the reported TA approval and engineering decisions.
 
-**Status: Round 4 adds the complete hardware-independent M6 curtain controller, sensor qualification, logical step planner and inhibited motor boundary. All 182 host tests and the ESP32-S3 build pass. No firmware has been uploaded or physically tested.** E2 and M2 remain intact. All hardware gates default to disabled; physical M2/M6 outputs remain Unknown. Wi-Fi, dashboard, shared time/scheduling service and electrical actuator drivers remain deferred. See [validation](docs/validation.md), [E2 tests](docs/e2-testing.md), [M2 implementation](docs/m2-implementation.md) and [M6 implementation](docs/m6-implementation.md).
+**Status: Round 5 implements station Wi-Fi, authenticated local HTTP control/status and a responsive embedded dashboard. Verification passed 278 native cases, 16 frontend cases, 20 Edge browser checks, the firmware build, all 15 GPIO checks and actual image asset checks.** No board has been flashed or physically network-tested. All physical hardware gates remain false; unavailable measurements and physical output feedback stay Unknown. Empty credential examples disable networking. See [networking](docs/networking.md), [dashboard](docs/dashboard.md), [API reference](docs/api-reference.md), [security](docs/security.md) and [validation](docs/validation.md).
 
 ## Selected features
 
@@ -49,7 +49,7 @@ python -m platformio run -e waveshare_n8r8
 
 `pio` is absent from this computer's PATH, so `python -m platformio` is the verified command. On another computer with PlatformIO Core on PATH, `pio run -e waveshare_n8r8` is equivalent. The first build requires internet access for managed tool packages; the board does not need to be attached. Binaries are generated in ignored `.pio/build/waveshare_n8r8/`.
 
-No upload is authorized in Round 4. After board identification, wiring review and approval of a future physical test, use the actual CH343 COM port for UART monitoring at 115200 baud. Do not select the Bluetooth COM ports or assume a native USB CDC port is UART0. Boot diagnostics remain expected behavior until physically observed.
+No upload is authorized in Round 5. After board identification, wiring review and approval of a future physical test, use the actual CH343 COM port for UART monitoring at 115200 baud. Do not select the Bluetooth COM ports or assume a native USB CDC port is UART0. Boot diagnostics remain expected behavior until physically observed.
 
 ## Host verification and configuration
 
@@ -82,7 +82,10 @@ src/features/m6_curtains/       M6 core, input/protocol logic, planner and inhib
 docs/requirements.md           Source requirements, status and grading
 docs/architecture.md           Boundaries, integration and control decisions
 docs/hardware-and-board.md     Board assumptions and electrical prerequisites
-docs/validation.md             Actual checks and deferred hardware tests
+docs/validation.md             Actual native/build/browser evidence and deferred device tests
+src/network/                   Wi-Fi/HTTP owner, auth policy, command broker and status encoder
+web/                           Editable local dashboard HTML, CSS and JavaScript
+include/secrets.example.h      Empty credential template (real secrets.h is ignored)
 docs/github.md                 Shared private repository and team workflow
 docs/gpio-map.md               All 15 provisional signals and E2 wiring reference
 docs/electrical-safety.md      Electrical review and unresolved hardware blockers
@@ -95,19 +98,38 @@ tests/test_m6_*.cpp            Input, motor, BH1750 protocol and FSM/integration
 tools/                        Native test runner and GPIO consistency checker
 ```
 
-E2, M2 and M6 have independent implemented cores and adapters. No generic feature framework or additional third-party firmware library was introduced. M6 uses the Wire library bundled with the pinned Arduino framework.
+E2, M2 and M6 have independent implemented cores and adapters. The existing feature cores remain intact. M6 uses bundled Wire; networking uses bundled WiFi/ESP-IDF HTTPD plus pinned ArduinoJson 6.21.5 for bounded JSON parsing/serialization.
+
+## Local dashboard setup
+
+The tracked `include/secrets.example.h` has empty fields. Copy it to ignored `include/secrets.h` without overwriting an existing file, then locally supply your WPA2-compatible SSID/password and a random 32..64 character URL-safe API token. Never commit that copy or share a credential-bearing firmware image. Without valid configuration no radio, AP or HTTP listener starts.
+
+After a separately authorized device bring-up, use its numeric station IP at `http://<device-ip>/` and enter the token in Connect. The page retains it only in memory. All APIs require authentication; commands additionally require the current session. Plain HTTP is intended for a trusted isolated LAN, without TLS/WAN exposure. All actuator gates stay disabled.
+
+Editable HTML/CSS/JavaScript is under `web/`; the pre-build hook embeds gzip assets into the application without a filesystem upload or CDN. Verify with:
+
+```powershell
+python -m platformio pkg install -e waveshare_n8r8
+python tools/run_host_tests.py
+node --test tests/frontend.test.mjs
+python -m platformio run -e waveshare_n8r8
+python tools/check_web_assets.py
+python tools/check_gpio_map.py
+```
+
+The native runner now also covers network policy, parser/broker/dispatch and status serialization (31 + 45 + 20 new cases). The original 182 cases are unchanged. Browser verification uses optional development-only Playwright Core plus existing Edge/Chrome; see `node tools/test_dashboard_browser.mjs --help`. Its synthetic API and screenshots do not prove an ESP32 connection. Full setup and resource/failure limits are in the four linked network/dashboard documents.
 
 ## Credentials and collaboration
 
 Use the one shared team repository described in [GitHub setup](docs/github.md). Commit small reviewed changes; pull teammates' changes before integrating. Keep the repository private unless the team explicitly authorizes a visibility change. Add teammates after their GitHub usernames are known.
 
-Never place real Wi-Fi credentials, access tokens or passwords in tracked source, documentation, build flags or command lines. Future secrets belong in ignored `include/secrets.h`, an ignored local configuration, or reviewed provisioning. `.gitignore` is a safeguard; inspect staged changes before every commit. No credentials or network configuration are needed for this round.
+Never place real Wi-Fi credentials, access tokens or passwords in tracked source, documentation, build flags or command lines. Future secrets belong in ignored `include/secrets.h`, an ignored local configuration, or reviewed provisioning. `.gitignore` is a safeguard; inspect staged changes before every commit. Networking requires ignored local configuration; the default build remains fail-closed without it. See the setup below.
 
 ## Next phases
 
 1. Confirm board/module markings, power distribution, logic voltages, provisional GPIO allocation and inactive relay states. Identify the exact relay supply/input circuit and acquire missing bypass/bias components. Validate the board alone with all loads disconnected under a separately reviewed test.
 2. Bench-test the implemented E2 using its own PIR and one LED/resistor after approving I/O enablement; characterize the independent M2 PIR/LDR and M6 BH1750/limit inputs.
-3. Implement reviewed M2 electrical backends and the M6 electrical motor driver under approved hardware procedures. Add Wi-Fi recovery, trusted civil time, the shared dashboard and full scheduling service incrementally; preserve tested mode/precedence, STOP, freshness and replay policies.
+3. Implement reviewed M2 electrical backends and the M6 electrical motor driver under approved hardware procedures. Integrate and device-test the implemented Wi-Fi/dashboard, then add trusted civil time and full scheduling services; preserve tested mode/precedence, STOP, freshness and replay policies.
 4. Integrate and record real tests. Produce the Fritzing/KiCad wiring diagram, 5-10 page final report and live demo evidence.
 
-The PDF sets submission for **December 17, 2026** and evaluation for **December 18, 2026**. Optional bonus work is outside Rounds 1-4. Compilation and host tests do not complete the assessed physical features.
+The PDF sets submission for **December 17, 2026** and evaluation for **December 18, 2026**. Optional bonus work is outside Rounds 1-5. Compilation and host tests do not complete the assessed physical features.

@@ -1,5 +1,26 @@
 # Verification records
 
+## Round 5 - completed December 15, 2026
+
+**278 native tests, 16 frontend tests and 20 actual Edge browser checks passed, zero failures. Firmware compilation, all 15 GPIO assignments and the three embedded assets passed. No ESP32 upload, radio/network-on-device test or physical operation occurred.** Work began December 14 and completed December 15 in Europe/Berlin. Historical records below retain their original scope.
+
+| Actual command from repository root | Final outcome |
+| --- | --- |
+| `python tools/run_host_tests.py` | Exit 0: E2 22, M2 45, M6 inputs 34, motor 24, protocol 10, FSM 47; network policy 31, commands 45, status 20; total 278 |
+| `node --test tests/frontend.test.mjs` | Exit 0: 16 passed, 0 failed |
+| `node tools/test_dashboard_browser.mjs --playwright <local-playwright-core-index.mjs> --out <output-directory>` | Exit 0: 20 passed, 0 failed; existing Edge, production UI with synthetic localhost API |
+| `python -m platformio run -e waveshare_n8r8` | Exit 0, SUCCESS, final incremental build 10.37 s |
+| `python tools/check_web_assets.py` | All three gzip assets match actual firmware bytes and decompress to editable sources |
+| `python tools/check_gpio_map.py` | All 15 unchanged unique assignments match; separate PIR4/6 preserved |
+
+Final firmware: RAM 62656/327680 bytes (19.1%); flash 767181/3342336 bytes (23.0%). Pinned board/memory/serial settings are preserved. Added dependency ArduinoJson 6.21.5 and the asset pre-build hook; Wire/WiFi/HTTPD come from the existing framework. No warnings/errors appeared in the final firmware build. Host compiler remains MSVC 19.51.36263 with strict warnings as errors. Node is 26.13.1. Playwright Core was installed only in task-local development scratch and used existing Edge; no browser/runtime framework/global tool was installed.
+
+The first firmware attempt found a captured Wi-Fi callback signature mismatch and an Arduino `byte` name collision. Correcting the callback to the pinned two-argument API and renaming the range helper resolved them. A status test found fixed JSON capacity insufficient for all eight outcomes on the 64-bit host; a 6144-byte per-owner workspace, outside the control stack, now passes the full-ring and reuse cases. Review also corrected authenticated-epoch enqueue binding, failed-start listener cleanup and stale endpoint/physical feedback presentation. Native regressions cover the pure boundaries. A local log wrapper's cp1252 display failure was corrected with process-local UTF-8 output; it was not a firmware/test failure.
+
+Existing feature cores/tests and all hardware gates remain unchanged. E2 gains only a const timeout accessor because its validated setter already existed. Loop-only controller dispatch, zero-wait shared access, one-second command TTL, reserved authenticated STOP, session invalidation and no POST replay are implemented. The frontend is tested at 1440px desktop and 390px mobile with keyboard controls, login/logout, malformed/stale state, every control payload, confirmation, hidden tabs, failures/timeouts and unconfirmed results. Screenshots are explicitly simulated UI evidence. No successful device serving/association or physical acceptance is inferred.
+
+Native tests execute real policy/parser/broker/dispatcher/serializer and feature code. They do not execute the ESP32 HTTP/Wi-Fi task/socket adapter. The browser test uses a synthetic API rather than a physical controller. GPIO and source reviews, asset bytes and firmware compilation are separate evidence. Device association/reconnect, malformed socket traffic, memory/stack/load/latency and physical features remain pending. Logs, exact browser paths, final commit/private synchronization and screenshots accompany the external Round 5 completion report.
+
 ## Round 4 - December 14, 2026
 
 **All software checks passed: 182 host cases, zero failures, including unchanged E2 22 and M2 45. Firmware compilation and all 15 GPIO checks passed. No physical test, firmware upload, I2C transaction or actuator energization occurred.** Earlier records below describe their respective rounds.

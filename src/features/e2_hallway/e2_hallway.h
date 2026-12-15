@@ -11,6 +11,7 @@ public:
     bool hardwareIoEnabled() const;
     // Future command handlers may validate a timeout without owning LED GPIOs.
     bool setTimeoutMs(std::uint32_t timeoutMs) { return logic_.setTimeoutMs(timeoutMs); }
+    std::uint32_t timeoutMs() const { return logic_.timeoutMs(); }
 
 private:
     HallwayLogic logic_;
