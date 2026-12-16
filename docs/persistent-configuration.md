@@ -1,5 +1,10 @@
 # Persistent configuration - Round 6
 
+## Round 7A framework startup correction
+
+The application journal does not erase NVS, but inspection found Arduino 2.0.17 itself can format on two initialization errors before application code. The new startup linker guard converts those errors to a non-formatting failure while retaining the original code for diagnostics; the service refuses storage after failed initialization. Thus incompatible/full startup storage requires recovery rather than automatic erasure. Normal NVS writes remain unchanged. Physical validation is pending.
+
+
 `src/services/configuration/` contains the pure schema, strict mutation parser and journal. `ServiceCore` serializes staged updates and acknowledgement-driven installation. The CPU0 service worker alone opens/writes ESP-IDF NVS; HTTP handlers only enqueue typed requests. The Arduino loop alone applies committed settings to feature controllers.
 
 ## Schema 1 and safe restoration

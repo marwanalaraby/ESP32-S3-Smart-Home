@@ -1,5 +1,23 @@
 # Verification records
 
+## Round 7A - actual Nano migration, December 16, 2026
+
+**526 native tests (original477 plus38 Nano/startup-policy and11 actual-adapter cases),25 frontend tests and34 browser checks passed. All final commands exited0.** Baseline477/25/34 and legacy build/GPIO/assets were independently rerun before edits. No physical hardware was connected, flashed, sampled or energized.
+
+Commands: `python tools/run_host_tests.py`, `node --test tests/frontend.test.mjs`, existing `node tools/test_dashboard_browser.mjs --playwright <local-module> --out <output>`, `python tools/check_gpio_map.py`, `python tools/check_board_config.py`, `python tools/check_web_assets.py`; builds use `python -m platformio run -e <environment>`. The board checker verifies actual binary headers/partitions, negative compiler probes and the linked NVS no-autoformat guard.
+
+| Built environment | RAM bytes /327680 | Flash bytes / application capacity |
+| --- | ---: | ---: |
+|waveshare_nano_m|133056|810717 / 6553600|
+|waveshare_nano_diagnostics|18420|255941 / 6553600|
+|waveshare_n8r8|133248|823485 / 3342336|
+
+Original controller/host/frontend/browser tests and hardware-gate headers are unchanged. Only a comment changed in a feature adapter. New transport spies run production adapters and confirm no GPIO/ADC/I2C access while inhibited. Custom variant startup has no LED/recovery constructor. The NVS guard corrects framework autoformat on two init errors; actual device/power-loss behavior remains pending.
+
+An Arduino B0/B1 binary-macro collision was caught and corrected with explicit boot-pad aliases. A concurrent PlatformIO run hit its shared package lock; builds were serialized and completed successfully, without reinstalling/upgrading dependencies. These failed attempts are not the final passing results.
+
+ELF review locates service storage69192 bytes and network18992 bytes in internal BSS; compressed dashboard assets29516 bytes reside in flash rodata. Configured stacks are loop8192, network6144, HTTP12288, storage12288 bytes; actual heap/stack/PSRAM/latency remains unmeasured. See [commissioning](hardware-commissioning.md) for the measurement plan and flash/motor overlap blocker. See [migration](nano-board-migration.md), [electrical review](electrical-safety.md) and [inventory](hardware-inventory.md) for unresolved physical acceptance.
+
 ## Round 6 - completed December 16, 2026
 
 **477 native cases, 25 frontend cases and 34 Edge browser checks passed, zero failures. Firmware compilation, all 15 GPIO assignments and all four embedded assets passed. No ESP32 upload, physical Wi-Fi/NTP/NVS test, sensor test or actuator operation occurred.** The expected Round 5 baseline `a547d7471a18353d58e9a8f29e7763b5dc572a0f` was clean/synchronized before changes; its 278 native/16 frontend/20 browser cases and build/assets/GPIO were independently rerun successfully before implementation.

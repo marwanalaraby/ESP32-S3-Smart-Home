@@ -1,5 +1,6 @@
 #include "services.h"
 #include "time/sync_retry.h"
+#include "nvs_startup_policy.h"
 #include <nvs.h>
 #include <esp_sntp.h>
 #include <esp_timer.h>
@@ -9,7 +10,10 @@
 namespace {
 class NvsStore : public services::RecordStore {
 public:
-    bool begin() { return nvs_open("smart-home-v1",NVS_READWRITE,&handle_)==ESP_OK; }
+    bool begin() {
+        return startup_storage::observedInitializationResult()==ESP_OK &&
+            nvs_open("smart-home-v1",NVS_READWRITE,&handle_)==ESP_OK;
+    }
     services::ReadResult read(unsigned slot,char* out,std::size_t capacity,std::size_t& size) override {
         if (slot>1) return services::ReadResult::Failed;
         size=capacity;

@@ -23,7 +23,7 @@ void Lighting::begin(std::uint32_t nowMs) {
         analogReadResolution(12);
         analogSetPinAttenuation(board_pins::kM2Ldr, ADC_11db);
     }
-    // Output backends deliberately do not initialize GPIO21/47/7 or a buffer OE.
+    // Output backends deliberately leave relay/data pins and buffer OE untouched.
 }
 
 void Lighting::update(std::uint32_t nowMs) {

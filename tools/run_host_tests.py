@@ -223,9 +223,12 @@ def run_suite(compiler, name, sources, includes, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--compiler", help="Existing cl.exe, g++, or clang++ executable")
+    parser.add_argument("--environment", default="waveshare_nano_m",
+                        choices=("waveshare_nano_m", "waveshare_n8r8"),
+                        help="Environment containing the already pinned ArduinoJson dependency")
     parser.add_argument(
         "--suite", choices=("e2", "m2", "m6", "m6_inputs", "m6_motor",
-                            "m6_bh1750", "m6_logic", "net_policy", "network_commands", "network_status", "civil_time", "configuration", "scheduler", "service_api", "service_core", "service_json", "all"), default="all",
+                            "m6_bh1750", "m6_logic", "net_policy", "network_commands", "network_status", "civil_time", "configuration", "scheduler", "service_api", "service_core", "service_json", "nano_pins", "hardware_adapters", "all"), default="all",
         help="Select a suite or all M6 suites; default runs every suite even if one fails",
     )
     arguments = parser.parse_args()
@@ -234,7 +237,7 @@ def main():
     m2_feature = root / "src" / "features" / "m2_lighting"
     m6_feature = root / "src" / "features" / "m6_curtains"
     network = root / "src" / "network"
-    json_include = root / ".pio" / "libdeps" / "waveshare_n8r8" / "ArduinoJson" / "src"
+    json_include = root / ".pio" / "libdeps" / arguments.environment / "ArduinoJson" / "src"
     output = root / ".pio" / "host-tests"
     suites = [
         (
@@ -315,8 +318,15 @@ def main():
                         m2_feature / "m2_outputs.cpp", m6_feature / "m6_motor.cpp"]
         sources += [root / "tests" / ("test_" + name + ".cpp")]
         suites.append((name, sources, [root / "include", service, service / "time", service / "configuration", json_include]))
+    suites.append(("nano_pins", [root / "tests" / "test_nano_pins.cpp"], [root / "include"]))
+    suites.append(("hardware_adapters", [
+        e2_feature / "e2_hallway.cpp", e2_feature / "e2_logic.cpp",
+        m2_feature / "m2_lighting.cpp", m2_feature / "m2_logic.cpp", m2_feature / "m2_outputs.cpp",
+        m6_feature / "m6_curtains.cpp", m6_feature / "m6_inputs.cpp", m6_feature / "m6_bh1750.cpp",
+        m6_feature / "m6_logic.cpp", m6_feature / "m6_motor.cpp", root / "tests" / "test_hardware_adapters.cpp"],
+        [root / "tests" / "adapter_stubs", root / "include"]))
     if arguments.suite in ("all", "configuration", "network_commands", "network_status", "service_api", "service_core", "service_json") and not (json_include / "ArduinoJson.h").is_file():
-        print("Install the pinned JSON dependency first: python -m platformio pkg install -e waveshare_n8r8", file=sys.stderr)
+        print("Install the pinned JSON dependency first: python -m platformio pkg install -e " + arguments.environment, file=sys.stderr)
         return 2
     try:
         compiler = find_compiler(arguments.compiler)

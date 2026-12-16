@@ -1,5 +1,12 @@
 # Architecture through Round 6
 
+## Round 7A actual-board boundary
+
+The default target is waveshare_nano_m, with a custom alias-only native-GPIO variant and USB Serial/JTAG CDC. The legacy environment remains compilation-only. No controller, scheduling, dashboard or journal policy was rewritten; hardware gates remain false. A separate diagnostic image prints capacity/table records without feature I/O. See [migration](nano-board-migration.md) and [commissioning](hardware-commissioning.md).
+
+Review found that pinned Arduino initArduino can erase NVS on NO_FREE_PAGES/NEW_VERSION_FOUND before the application journal runs. A small --wrap=nvs_flash_init guard preserves the original diagnostic error but returns a non-formatting failure to Arduino. The service adapter refuses storage after failed startup initialization, yielding read-only recovery. Normal journal commit/garbage collection is unchanged. This protects both Nano and legacy startup without patching installed dependencies. Device power-loss/runtime behavior remains untested.
+
+
 ## Round 6 ownership and services
 
 `src/services/` adds pure time/calendar, recurrence, schema/journal, mutation/queue, coordinator and snapshot components plus one Arduino adapter. The application loop remains the only feature owner. Its order is local E2/M2/M6 polling, consume storage/time/service-request evidence, priority legacy command dispatch (including STOP cancellation), then apply committed settings and fresh claimed events through existing feature interfaces. HTTP callbacks never call those owners or NVS.

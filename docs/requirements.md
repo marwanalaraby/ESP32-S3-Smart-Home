@@ -1,5 +1,22 @@
 # Requirements and verification register
 
+## Round 7A actual hardware and traceability
+
+User-authorized Round 7A replaces the provisional controller with Waveshare Nano-M SKU 26752. PDF p2 recommends DevKitC-1; it does not prohibit this ESP32-S3 carrier. University functional/deliverable requirements and the two-PIR condition remain unchanged. Receipt is user-reported, electrical measurements are absent. Current pinout/electrical documents supersede older carrier-specific statements below.
+
+| Task / authority | Implementation and acceptance boundary |
+| --- | --- |
+| R7A A-C | Inventory and primary schematic/pinout/chip research; actual capacity/revision pending |
+| R7A D-E | Custom 16 MB/native USB/native-GPIO target, 15 unique mapped signals, ADC1 and reserved resources checked |
+| R7A F-I | Power/relay/RGB/motor reviews distinguish manufacturer facts, assumptions and unresolved measurements; no mains |
+| R7A J | Existing protocol/planner/interfaces retained; real adapter transport-spy tests verify disabled behavior; no physical backend enabled |
+| R7A K-L | Consolidated conditional parts/tools list and all 15 commissioning stages; plan only, no purchase or execution |
+| R7A M-N | ELF/static memory review, runtime measurement plan, original regression suites plus pin/adapter/startup-policy tests |
+| R7A O-Q | Five new requested documents, updated current hardware documentation, detailed external report and verified private repository update |
+
+The framework NVS autoformat correction is an engineering safeguard discovered during migration, preserving recovery/replay data. Existing controller faults, unknown position, deadlines, STOP and safe restart policies remain unchanged.
+
+
 ## Round 6 traceability and acceptance
 
 | ID / authority | Requirement | Evidence / status |

@@ -1,5 +1,10 @@
 # M6 smart curtains - Round 4
 
+## Round 7A mapping update
+
+Use the current [Nano GPIO map](gpio-map.md) and [electrical review](electrical-safety.md). Earlier carrier pin references below are historical. All physical paths remain inhibited; controller logic is unchanged.
+
+
 ## Round 6 integration note
 
 The existing controller remains authoritative. [Scheduling](scheduling.md) now supplies trusted-clock, fresh, durably claimed events through its existing schedule interface; [saved settings](persistent-configuration.md) apply only after storage acknowledgement. Startup remains Manual and all physical gates stay disabled. Prior statements below deferring the shared clock/editor/persistence describe the earlier implementation round. No hardware acceptance is inferred from host/build/browser results.

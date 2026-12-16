@@ -1,4 +1,4 @@
-"""Check the complete provisional GPIO allocation against its documentation."""
+"""Check all Nano-M native GPIO assignments and printed header labels."""
 from pathlib import Path
 import re
 
@@ -20,7 +20,14 @@ if set(code) != expected or code != doc:
     raise SystemExit("FAIL: GPIO source/document symbols or values differ")
 if len(set(code.values())) != 15 or code["kE2Pir"] == code["kM2Pir"]:
     raise SystemExit("FAIL: GPIO sharing violates the simultaneous allocation")
-allowed = (set(range(1, 19)) - {3, 15, 16}) | {21, 47, 48}
+allowed = (set(range(1, 15)) - {3}) | {17, 21, 38, 47}
 if not set(code.values()) <= allowed or not 1 <= code["kM2Ldr"] <= 10:
     raise SystemExit("FAIL: reserved GPIO or non-ADC1 LDR allocation")
-print("PASS: 15 unique provisional GPIOs; source/docs match; PIRs separate; reserved resources preserved.")
+pinout = (root / "include/nano_pinout.h").read_text(encoding="utf-8")
+labels = {label: int(pin) for label, pin in re.findall(r"#define NANO_GPIO_(\w+) (\d+)", pinout)}
+mapped = re.findall(r"^\| `(k\w+)` \| (\d+) \| [^|]+ \| `(\w+)` \|", document, re.MULTILINE)
+if len(mapped) != 15 or any(labels.get(label) != int(pin) for _, pin, label in mapped):
+    raise SystemExit("FAIL: documented printed Nano labels differ from native GPIOs")
+if code['kM6Sda'] != labels['A4'] or code['kM6Scl'] != labels['A5']:
+    raise SystemExit("FAIL: BH1750 must use Nano A4/A5 with native arguments")
+print("PASS: 15 unique Nano GPIOs and printed headers match; separate PIRs, ADC1 and reserved resources preserved.")

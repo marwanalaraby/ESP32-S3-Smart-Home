@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """Verify editable dashboard assets are embedded in the actual built image."""
 import gzip
+import argparse
 from pathlib import Path
 from embed_web import generate
 
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--environment', default='waveshare_nano_m',
+                    choices=('waveshare_nano_m', 'waveshare_n8r8'))
+args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 assert (root/'.pio/generated/web_assets.h').read_bytes() == generate(root), 'Stale embedded asset header'
-image = (root/'.pio/build/waveshare_n8r8/firmware.bin').read_bytes()
+image = (root/'.pio/build'/args.environment/'firmware.bin').read_bytes()
+print('Checking built target:', args.environment)
 for filename in ('index.html', 'styles.css', 'app.js', 'services.js'):
     raw = (root/'web'/filename).read_bytes()
     compressed = gzip.compress(raw, compresslevel=9, mtime=0)

@@ -9,13 +9,18 @@
 #include "features/m2_lighting/m2_lighting.h"
 #include "features/m6_curtains/m6_curtains.h"
 #include "gpio_config.h"
+#include "target_contract.h"
+#include "nvs_startup_policy.h"
 #include "network/network_service.h"
 
 #if !defined(CONFIG_IDF_TARGET_ESP32S3)
 #error "This foundation requires an ESP32-S3 target"
 #endif
 #if !defined(BOARD_HAS_PSRAM)
-#error "N8R8 requires the PSRAM build configuration"
+#error "Both supported targets require the PSRAM build configuration"
+#endif
+#if !defined(SMART_HOME_TARGET_NANO) && !defined(SMART_HOME_TARGET_LEGACY_N8R8)
+#error "Select the explicit Nano or legacy project target"
 #endif
 
 namespace {
@@ -32,7 +37,10 @@ void printStartupDiagnostics() {
     // Read chip capacity only after the core confirms PSRAM initialization.
     const uint32_t psramBytes = psramFound() ? esp_spiram_get_size() : 0;
     Serial.printf("\n=== %s ===\n", app_config::kProjectName);
-    Serial.printf("Firmware: %s | Round 6 scheduling and configuration\n", app_config::kVersion);
+    Serial.printf("Firmware: %s | Round 7A board migration\n", app_config::kVersion);
+    Serial.printf("Board profile: %s | GPIO API: native numbers\n",board_profile::kName);
+    Serial.printf("NVS init result: %d | automatic error-triggered formatting blocked\n",
+                  startup_storage::observedInitializationResult());
     Serial.printf("Chip: %s rev %u | cores: %u | CPU: %u MHz\n",
                   ESP.getChipModel(), static_cast<unsigned>(ESP.getChipRevision()),
                   static_cast<unsigned>(ESP.getChipCores()),
@@ -56,7 +64,7 @@ void printStartupDiagnostics() {
         psramBytes != app_config::kExpectedPsramBytes) {
         Serial.println("WARNING: memory mismatch; inspect board markings and configuration.");
     }
-    Serial.printf("Provisional PIR GPIOs: E2=%u, M2=%u; separate physical devices required.\n",
+    Serial.printf("PIR GPIOs: E2=%u (A3), M2=%u (D3); separate physical devices required.\n",
                   static_cast<unsigned>(board_pins::kE2Pir),
                   static_cast<unsigned>(board_pins::kM2Pir));
     Serial.printf("E2 hardware I/O: %s | M2/M6 outputs inhibited; network configured locally.\n",
@@ -68,6 +76,9 @@ void printStartupDiagnostics() {
 
 void setup() {
     Serial.begin(app_config::kSerialBaud);
+#if ARDUINO_USB_CDC_ON_BOOT
+    Serial.setTxTimeoutMs(0); // Missing/slow USB clients must not stall controllers.
+#endif
     // No wait for a serial client. E2 keeps its GPIOs untouched while I/O is disabled.
     printStartupDiagnostics();
     lastHeartbeatMs = millis();
