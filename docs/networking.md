@@ -1,4 +1,12 @@
-# Networking - Round 5
+# Networking - Round 6
+
+## Round 6 additions
+
+The existing station/authentication/session architecture is retained. The HTTP server now registers eleven handlers: four static assets, status/commands, three authenticated service GETs and two service POSTs. The service POST path shares framing, preauthentication, 256-byte grammar limits and final session/epoch binding with commands. Typed requests enter a separate two-slot queue; the legacy reserved STOP path cannot be filled by settings traffic. There is one service mutation consumed per loop iteration, with explicit expiry/epoch rejection before staging.
+
+A separate CPU0 worker (priority 1, 12288-byte stack) owns SNTP and NVS. It never mutates E2/M2/M6. The loop observes network link/revision atomics, consumes timestamp/storage evidence and publishes an eight-KiB service snapshot every 250 ms. Service GETs copy only current-epoch snapshots younger than 1500 ms and send outside the mutex; unavailability returns 503. The HTTP stack remains 12288 bytes, with a separate service GET function containing its eight-KiB response buffer so POST parsing does not inherit that frame. Device stack/heap margins remain unmeasured.
+
+SNTP requires DNS and outbound UDP/123 to the two configured time servers; normal browser access remains local HTTP. No inbound NTP service or cloud dashboard was added. Wi-Fi loss revokes clock trust and delivery eligibility; reconnect requires a new sync and never replays requests. See [time](time-synchronization.md), [scheduling](scheduling.md), [storage](persistent-configuration.md) and the [API](api-reference.md). CPU isolation does not eliminate flash-cache stalls: integrated timing measurement is required before any physical activation.
 
 Round 5 implements station-mode Wi-Fi, an embedded HTTP dashboard, authenticated status/control interfaces and bounded command delivery. All sensor/actuator hardware gates remain false. No ESP32 was flashed or physically network-tested. Final native, firmware and browser evidence is recorded separately in [validation](validation.md); a host test or browser mock does not establish an on-device connection.
 
@@ -53,7 +61,7 @@ The application requests `setAutoReconnect(false)`. The pinned Arduino-ESP32 2.0
 
 GOT_IP, DISCONNECTED and LOST_IP events update an atomic network revision. The I/O worker reconciles those events with driver status. Events invalidate old command/session state even when a short outage occurs between worker polls. Event delivery and RF-loss detection latency have not been physically measured.
 
-Disconnect/reconnect never resets a controller, clears its latched safety fault or replays an old remote request. E2 continues its local logic, M2 retains its own sensor-validity rules and M6 continues safety monitoring. A movement already accepted by a controller follows that controller's policy; losing Wi-Fi is not itself a hard emergency-stop circuit. Full civil-time scheduling remains deferred, and browser input cannot assert clock validity.
+Disconnect/reconnect never resets a controller, clears its latched safety fault or replays an old remote request. E2 continues its local logic, M2 retains its own sensor-validity rules and M6 continues safety monitoring. A movement already accepted by a controller follows that controller's policy; losing Wi-Fi is not itself a hard emergency-stop circuit. Round 6 supplies civil-time scheduling; browser input cannot assert clock validity.
 
 ## HTTP and request bounds
 
@@ -97,4 +105,4 @@ python tools/check_gpio_map.py
 python -m platformio run -e waveshare_n8r8
 ```
 
-Native tests exercise production retry/security, command parsing/dispatch/broker and status components. Feature regressions retain the earlier evidence. The final aggregate results, firmware build, asset/frontend checks and browser evidence are in [validation](validation.md) and the Round 5 completion report. Native execution does not run the ESP32 Wi-Fi driver, HTTP task or socket handling. Physical network association, IP acquisition, authenticated device requests, reconnect under load, task/heap use and control-loop latency remain unverified; no upload or energized hardware test occurred.
+Native tests exercise production retry/security, command parsing/dispatch/broker and status components. Feature regressions retain the earlier evidence. The final aggregate results, firmware build, asset/frontend checks and browser evidence are in [validation](validation.md) and the Round 6 completion report. Native execution does not run the ESP32 Wi-Fi driver, HTTP task or socket handling. Physical network association, IP acquisition, authenticated device requests, reconnect under load, task/heap use and control-loop latency remain unverified; no upload or energized hardware test occurred.

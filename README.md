@@ -2,7 +2,7 @@
 
 University Embedded System Architecture project, Berlin Winter 2026. One ESP32-S3 integrates hallway lighting, remote room lighting and smart curtains. The official `Project.pdf` is the requirements source; see [requirements tracking](docs/requirements.md) for page references, grading and the distinction between university requirements, the reported TA approval and engineering decisions.
 
-**Status: Round 5 implements station Wi-Fi, authenticated local HTTP control/status and a responsive embedded dashboard. Verification passed 278 native cases, 16 frontend cases, 20 Edge browser checks, the firmware build, all 15 GPIO checks and actual image asset checks.** No board has been flashed or physically network-tested. All physical hardware gates remain false; unavailable measurements and physical output feedback stay Unknown. Empty credential examples disable networking. See [networking](docs/networking.md), [dashboard](docs/dashboard.md), [API reference](docs/api-reference.md), [security](docs/security.md) and [validation](docs/validation.md).
+**Status: Round 6 implements trusted Berlin civil time, weekly M2/M6 scheduling, transactional saved settings and dashboard management. Verification passed 477 native cases, 25 frontend cases, 34 Edge browser checks, the firmware build, all 15 GPIO checks and all four actual embedded assets.** No board has been flashed or physically tested. All hardware gates remain false. See [time](docs/time-synchronization.md), [scheduling](docs/scheduling.md), [persistent configuration](docs/persistent-configuration.md), [API](docs/api-reference.md) and [validation](docs/validation.md).
 
 ## Selected features
 
@@ -49,7 +49,7 @@ python -m platformio run -e waveshare_n8r8
 
 `pio` is absent from this computer's PATH, so `python -m platformio` is the verified command. On another computer with PlatformIO Core on PATH, `pio run -e waveshare_n8r8` is equivalent. The first build requires internet access for managed tool packages; the board does not need to be attached. Binaries are generated in ignored `.pio/build/waveshare_n8r8/`.
 
-No upload is authorized in Round 5. After board identification, wiring review and approval of a future physical test, use the actual CH343 COM port for UART monitoring at 115200 baud. Do not select the Bluetooth COM ports or assume a native USB CDC port is UART0. Boot diagnostics remain expected behavior until physically observed.
+No upload is authorized in Round 6. After board identification, wiring review and approval of a future physical test, use the actual CH343 COM port for UART monitoring at 115200 baud. Do not select the Bluetooth COM ports or assume a native USB CDC port is UART0. Boot diagnostics remain expected behavior until physically observed.
 
 ## Host verification and configuration
 
@@ -58,13 +58,13 @@ python tools/run_host_tests.py
 python tools/check_gpio_map.py
 ```
 
-The host runner compiles actual E2, M2 and M6 production components with an existing MSVC, GNU or Clang compiler, including inhibited output boundaries and multi-feature independence checks. Results: E2 22, M2 45, M6 inputs 34, motor 24, BH1750 protocol 10 and FSM/integration 47; total 182, zero failures. This computer's MSVC 19.51.36263 is discovered automatically; activation affects child processes only. No Arduino simulation, Wi-Fi connection or new dependency is required. Generated files stay under ignored `.pio/host-tests/<suite>/`. Optional `--suite e2`, `--suite m2` or `--suite m6` selects a feature; default runs every suite.
+The host runner compiles actual E2, M2 and M6 production components with an existing MSVC, GNU or Clang compiler, including inhibited output boundaries and multi-feature independence checks. Feature regression subset: E2 22, M2 45, M6 inputs 34, motor 24, BH1750 protocol 10 and FSM/integration 47; 182 cases, zero failures, within the full 477-case suite. This computer's MSVC 19.51.36263 is discovered automatically; activation affects child processes only. No Arduino simulation or Wi-Fi connection is required. Round 6 service serialization/API tests use the already pinned ArduinoJson dependency; install packages with the command below if absent. Generated files stay under ignored `.pio/host-tests/<suite>/`. Optional `--suite e2`, `--suite m2` or `--suite m6` selects a feature; default runs every suite.
 
 `include/e2_config.h` defaults to 10 seconds inactivity, 60 seconds ignored PIR warm-up and `kHardwareIoEnabled=false`. The timeout is refreshed on every HIGH after warm-up, so sustained/repeated motion stays lit. LOW expires relative to the last HIGH using rollover-safe timing. The defaults are engineering choices, not university-specified numeric values. Do not enable GPIO I/O until the provisional pinout, actual PIR signal and one-LED resistor circuit have been reviewed. Disabled status is not a physical sensor reading.
 
 M2's `defaultConfig()` uses 10 seconds inactivity, 60 seconds PIR warm-up, 100 ms polling and 1 second freshness. Candidate LDR center 1800 / margin 200 and DarkWhenHigher polarity are **uncalibrated**, with calibration confirmation false. Automatic output requires valid sensors and confirmed calibration. `include/m2_hardware_config.h` disables sensor reads and both output backends; enabling a deferred output backend fails a compile-time guard. See [M2 policies/API](docs/m2-implementation.md) before changing settings.
 
-M6's engineering defaults include 30 s motion / 15 s homing deadlines, 250 ms reversal settling, 2 s light stability, 5 s cooldown, 100/500 lux hysteresis and a 4,096-phase logical cap at 3 ms intervals. Limit wiring and motor direction are unverified, homing direction unconfigured and driver unavailable. Fresh credible endpoint evidence is mandatory for automatic/scheduled starts. See [M6 policies/API](docs/m6-implementation.md), including the RAM-only schedule replay ledger and hardware commissioning prerequisites.
+M6's engineering defaults include 30 s motion / 15 s homing deadlines, 250 ms reversal settling, 2 s light stability, 5 s cooldown, 100/500 lux hysteresis and a 4,096-phase logical cap at 3 ms intervals. Limit wiring and motor direction are unverified, homing direction unconfigured and driver unavailable. Fresh credible endpoint evidence is mandatory for automatic/scheduled starts. See [M6 policies/API](docs/m6-implementation.md), including its controller-local sequence ledger and hardware commissioning prerequisites. Round 6 adds durable occurrence claims before schedule delivery; see [scheduling](docs/scheduling.md).
 
 ## Repository layout
 
@@ -83,6 +83,7 @@ docs/requirements.md           Source requirements, status and grading
 docs/architecture.md           Boundaries, integration and control decisions
 docs/hardware-and-board.md     Board assumptions and electrical prerequisites
 docs/validation.md             Actual native/build/browser evidence and deferred device tests
+src/services/                  Trusted time, scheduling, configuration journal and owner coordinator
 src/network/                   Wi-Fi/HTTP owner, auth policy, command broker and status encoder
 web/                           Editable local dashboard HTML, CSS and JavaScript
 include/secrets.example.h      Empty credential template (real secrets.h is ignored)
@@ -117,7 +118,7 @@ python tools/check_web_assets.py
 python tools/check_gpio_map.py
 ```
 
-The native runner now also covers network policy, parser/broker/dispatch and status serialization (31 + 45 + 20 new cases). The original 182 cases are unchanged. Browser verification uses optional development-only Playwright Core plus existing Edge/Chrome; see `node tools/test_dashboard_browser.mjs --help`. Its synthetic API and screenshots do not prove an ESP32 connection. Full setup and resource/failure limits are in the four linked network/dashboard documents.
+The native runner covers all original 278 feature/network cases plus 199 Round 6 time, journal, scheduling, API/queue, owner-integration and serialization cases: total 477. The original C++ test files remain unchanged. Browser verification uses optional development-only Playwright Core plus existing Edge/Chrome; see `node tools/test_dashboard_browser.mjs --help`. Its synthetic API and screenshots do not prove an ESP32 connection. Full setup and resource/failure limits are in the four linked network/dashboard documents.
 
 ## Credentials and collaboration
 
@@ -129,7 +130,7 @@ Never place real Wi-Fi credentials, access tokens or passwords in tracked source
 
 1. Confirm board/module markings, power distribution, logic voltages, provisional GPIO allocation and inactive relay states. Identify the exact relay supply/input circuit and acquire missing bypass/bias components. Validate the board alone with all loads disconnected under a separately reviewed test.
 2. Bench-test the implemented E2 using its own PIR and one LED/resistor after approving I/O enablement; characterize the independent M2 PIR/LDR and M6 BH1750/limit inputs.
-3. Implement reviewed M2 electrical backends and the M6 electrical motor driver under approved hardware procedures. Integrate and device-test the implemented Wi-Fi/dashboard, then add trusted civil time and full scheduling services; preserve tested mode/precedence, STOP, freshness and replay policies.
+3. Implement reviewed M2 electrical backends and the M6 electrical motor driver under approved hardware procedures. Integrate and device-test the implemented Wi-Fi/dashboard, measure the implemented SNTP, scheduling and NVS behavior on device; preserve mode/precedence, STOP, freshness and replay policies.
 4. Integrate and record real tests. Produce the Fritzing/KiCad wiring diagram, 5-10 page final report and live demo evidence.
 
-The PDF sets submission for **December 17, 2026** and evaluation for **December 18, 2026**. Optional bonus work is outside Rounds 1-5. Compilation and host tests do not complete the assessed physical features.
+The PDF sets submission for **December 17, 2026** and evaluation for **December 18, 2026**. Optional bonus work is outside Rounds 1-6. Compilation and host tests do not complete the assessed physical features.

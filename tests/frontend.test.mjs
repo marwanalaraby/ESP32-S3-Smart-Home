@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { makeStatus } from './frontend.fixture.mjs';
+import { makeStatus, makeServices } from './frontend.fixture.mjs';
+import * as services from '../web/services.js';
 
 // Import the actual production module without changing the project's module type
 // or adding a package/runtime dependency. No document/window means no auto-mount.
@@ -142,4 +143,64 @@ test('production frontend contains no persistent token storage or unsafe HTML si
   assert.doesNotMatch(source, /[?&](?:token|password|authorization)=/i);
   assert.match(source, /credentials: 'omit'/);
   assert.match(source, /redirect: 'error'/);
+});
+
+test('service view accepts safe persisted defaults while clock is explicitly untrusted', () => {
+  const value = makeServices();
+  assert.equal(services.validServices(value), true);
+  assert.equal(value.time.utc, null);
+  assert.equal(value.time.local, null);
+});
+test('service view rejects fabricated trust and unsafe restored settings', () => {
+  for (const change of [v => { v.time.trusted = true; }, v => { v.time.local = '2026-12-16T08:30:00'; },
+    v => { v.configuration.m2.strip = true; }, v => { v.configuration.m6.dark_lux = 600; },
+    v => { v.configuration.m2.hysteresis = 4000; }, v => { v.time.timezone = 'browser'; }]) {
+    const value = makeServices(); change(value); assert.equal(services.validServices(value), false);
+  }
+});
+test('weekday recurrence labels preserve Monday bit order and seven-day semantics', () => {
+  assert.equal(services.daysLabel(127), 'Every day');
+  assert.equal(services.daysLabel(31), 'Mon, Tue, Wed, Thu, Fri');
+  assert.equal(services.daysLabel(64), 'Sun');
+});
+test('curtain schedule payload has exact validated fields with server-created identity', () => {
+  const value = { target: 'm6', action: 'open', hour: 8, minute: 30, days: 31, enabled: true };
+  assert.deepEqual(services.schedulePayload(value, 3), { operation: 'create', revision: 3, target: 'm6', action: 'open', hour: 8, minute: 30, days: 31, enabled: true });
+  assert.equal(services.schedulePayload({ ...value, id: 8, action: 'close' }, 4).operation, 'update');
+});
+test('full lighting scenes retain booleans colors and brightness without output coercion', () => {
+  const value = { target: 'm2', action: 'scene', hour: 23, minute: 59, days: 127, enabled: false,
+    r1: false, r2: true, strip: false, r: 0, g: 255, b: 128, brightness: 0 };
+  const result = services.schedulePayload(value, 4294967294);
+  assert.equal(result.r1, false); assert.equal(result.r2, true); assert.equal(result.brightness, 0);
+  assert.ok(JSON.stringify(result).length <= 256);
+  assert.throws(() => services.schedulePayload({ ...value, r: 256 }, 1));
+  assert.throws(() => services.schedulePayload({ ...value, r1: 1 }, 1));
+});
+test('invalid schedule recurrence actions identities and revisions reject before POST', () => {
+  const value = { target: 'm6', action: 'close', hour: 18, minute: 0, days: 127, enabled: true };
+  for (const changes of [{ hour: 24 }, { minute: -1 }, { days: 0 }, { days: 128 }, { action: 'home' }, { target: 'e2' }, { id: -1 }, { enabled: 'true' }])
+    assert.throws(() => services.schedulePayload({ ...value, ...changes }, 1));
+  assert.throws(() => services.schedulePayload(value, 0));
+});
+test('service status rejects duplicate IDs and unbounded schedule or operation collections', () => {
+  const value = makeServices();
+  const s = { id: 1, target: 'm6', action: 'open', hour: 8, minute: 0, days: 127, enabled: true, next_utc: null, execution_ready: false };
+  value.schedules = [s]; assert.equal(services.validServices(value), true);
+  value.schedules = [s, { ...s }]; assert.equal(services.validServices(value), false);
+  value.schedules = Array.from({ length: 17 }, (_, i) => ({ ...s, id: i + 1 })); assert.equal(services.validServices(value), false);
+  value.schedules = []; value.operations = Array(9).fill({ id: 1, epoch: 1, result: 'storage_committed', reason: 'saved', revision: 2 });
+  assert.equal(services.validServices(value), false);
+});
+test('persistence results distinguish queued execution from storage success and failure', () => {
+  for (const result of ['storage_committed', 'storage_failed', 'rejected', 'unchanged']) {
+    const v = makeServices(); v.operations = [{ id: 1, epoch: 1, result, reason: 'test_fixture', revision: 1 }];
+    assert.equal(services.validServices(v), true);
+  }
+  const v = makeServices(); v.operations = [{ id: 1, epoch: 1, result: 'physically_successful', reason: 'fake', revision: 1 }];
+  assert.equal(services.validServices(v), false);
+});
+test('service module has no persistent token store or raw HTML injection path', async () => {
+  const value = await readFile(new URL('../web/services.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(value, /localStorage|sessionStorage|document\.cookie|innerHTML|insertAdjacentHTML/);
 });

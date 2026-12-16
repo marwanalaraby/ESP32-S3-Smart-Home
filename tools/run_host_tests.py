@@ -225,7 +225,7 @@ def main():
     parser.add_argument("--compiler", help="Existing cl.exe, g++, or clang++ executable")
     parser.add_argument(
         "--suite", choices=("e2", "m2", "m6", "m6_inputs", "m6_motor",
-                            "m6_bh1750", "m6_logic", "net_policy", "network_commands", "network_status", "all"), default="all",
+                            "m6_bh1750", "m6_logic", "net_policy", "network_commands", "network_status", "civil_time", "configuration", "scheduler", "service_api", "service_core", "service_json", "all"), default="all",
         help="Select a suite or all M6 suites; default runs every suite even if one fails",
     )
     arguments = parser.parse_args()
@@ -287,13 +287,35 @@ def main():
     ]
     for name in ("net_policy", "network_commands", "network_status"):
         sources = [network / "net_policy.cpp"] if name == "net_policy" else [
-            network / "commands.cpp", e2_feature / "e2_logic.cpp",
+            network / "commands.cpp", network / "flat_json.cpp", e2_feature / "e2_logic.cpp",
             m2_feature / "m2_logic.cpp", m6_feature / "m6_logic.cpp"]
         if name == "network_status":
             sources += [network / "status_json.cpp", m2_feature / "m2_outputs.cpp", m6_feature / "m6_motor.cpp"]
         sources += [root / "tests" / ("test_" + name + ".cpp")]
         suites.append((name, sources, [root / "include", network, e2_feature, m2_feature, m6_feature, json_include]))
-    if arguments.suite in ("all", "network_commands", "network_status") and not (json_include / "ArduinoJson.h").is_file():
+    service = root / "src" / "services"
+    for name in ("civil_time", "configuration", "scheduler"):
+        sources = [service / "time" / "civil_time.cpp"]
+        if name != "civil_time":
+            sources += [service / "configuration" / "configuration.cpp", service / "scheduling" / "scheduler.cpp", m2_feature / "m2_logic.cpp"]
+        if name == "configuration":
+            sources += [service / "configuration" / "journal.cpp"]
+        if name == "scheduler":
+            sources += [m6_feature / "m6_logic.cpp"]
+        sources += [root / "tests" / ("test_" + name + ".cpp")]
+        suites.append((name, sources, [service / "time", service / "configuration", service / "scheduling", json_include]))
+    for name in ("service_api", "service_core", "service_json"):
+        sources = [service / "time" / "civil_time.cpp", service / "configuration" / "configuration.cpp",
+                   service / "configuration" / "mutations.cpp", network / "flat_json.cpp", m2_feature / "m2_logic.cpp"]
+        if name != "service_api":
+            sources += [service / "service_core.cpp", service / "scheduling" / "scheduler.cpp",
+                        e2_feature / "e2_logic.cpp", m6_feature / "m6_logic.cpp", network / "commands.cpp"]
+        if name == "service_json":
+            sources += [service / "service_json.cpp", network / "status_json.cpp",
+                        m2_feature / "m2_outputs.cpp", m6_feature / "m6_motor.cpp"]
+        sources += [root / "tests" / ("test_" + name + ".cpp")]
+        suites.append((name, sources, [root / "include", service, service / "time", service / "configuration", json_include]))
+    if arguments.suite in ("all", "configuration", "network_commands", "network_status", "service_api", "service_core", "service_json") and not (json_include / "ArduinoJson.h").is_file():
         print("Install the pinned JSON dependency first: python -m platformio pkg install -e waveshare_n8r8", file=sys.stderr)
         return 2
     try:

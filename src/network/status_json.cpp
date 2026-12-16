@@ -22,6 +22,14 @@ std::size_t StatusEncoder::encode(const Snapshot& s, char* output, std::size_t c
     document_.clear();
     auto& doc = document_;
     doc["schema"] = 1; doc["session"] = s.session; doc["sequence"] = s.sequence;
+    if (s.civilClock) {
+        JsonObject services=doc.createNestedObject("services");
+        JsonObject clock=services.createNestedObject("time");
+        clock["trusted"]=s.civilClock->trusted; clock["reason"]=s.civilClock->reason;
+        clock["timezone"]="Europe/Berlin"; clock["generation"]=s.civilClock->generation;
+        if (s.civilClock->trusted) clock["utc"]=s.civilClock->utc; else clock["utc"]=nullptr;
+        if (s.civilClock->lastSyncUtc) clock["last_sync_utc"]=s.civilClock->lastSyncUtc; else clock["last_sync_utc"]=nullptr;
+    }
     JsonObject system = doc.createNestedObject("system");
     system["firmware"] = s.firmware; system["uptime_ms"] = s.uptimeMs;
     system["free_heap"] = s.freeHeap; system["free_psram"] = s.freePsram;

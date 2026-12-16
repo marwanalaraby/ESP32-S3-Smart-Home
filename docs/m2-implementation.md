@@ -1,5 +1,9 @@
 # M2 implementation - Round 3
 
+## Round 6 integration note
+
+The existing controller remains authoritative. [Scheduling](scheduling.md) now supplies trusted-clock, fresh, durably claimed events through its existing schedule interface; [saved settings](persistent-configuration.md) apply only after storage acknowledgement. Startup remains Manual and all physical gates stay disabled. Prior statements below deferring the shared clock/editor/persistence describe the earlier implementation round. No hardware acceptance is inferred from host/build/browser results.
+
 December 14, 2026. **Production software logic and inhibited hardware boundaries. No M2 sensor, relay, strip or ESP32 execution has been physically tested.** This round does not implement a dashboard, Wi-Fi, NTP, a scheduling service or M6.
 
 ## Architecture and ownership

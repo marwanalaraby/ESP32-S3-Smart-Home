@@ -1,5 +1,9 @@
 # M6 smart curtains - Round 4
 
+## Round 6 integration note
+
+The existing controller remains authoritative. [Scheduling](scheduling.md) now supplies trusted-clock, fresh, durably claimed events through its existing schedule interface; [saved settings](persistent-configuration.md) apply only after storage acknowledgement. Startup remains Manual and all physical gates stay disabled. Prior statements below deferring the shared clock/editor/persistence describe the earlier implementation round. No hardware acceptance is inferred from host/build/browser results.
+
 Implemented and reviewed December 14, 2026. **Hardware-independent production logic is implemented and host tested; the ESP32-S3 firmware compiles. No board was flashed, sensor measured, motor energized or physical curtain position verified.** All feature hardware gates remain false. The inhibited motor backend cannot be activated by changing a Boolean.
 
 The official PDF, page 4, requires the BH1750, 28BYJ-48/ULN2003, limit switches and light/time/dashboard control. The selected user hardware specifies two endpoint switches. The policies and numeric defaults below are engineering decisions for the uncharacterized mechanism, not additional university requirements. See [requirements](requirements.md), [electrical review](electrical-safety.md) and [validation](validation.md).

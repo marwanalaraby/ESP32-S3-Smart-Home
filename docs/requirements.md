@@ -1,6 +1,25 @@
 # Requirements and verification register
 
-Reviewed: 2026-12-15. Scope: the Round 1 foundation, Round 2 E2/GPIO work, Round 3 M2, Round 4 hardware-independent M6 and Round 5 local Wi-Fi/HTTP dashboard and validated unified control. All physical feature and on-device networking acceptance remains pending.
+## Round 6 traceability and acceptance
+
+| ID / authority | Requirement | Evidence / status |
+| --- | --- | --- |
+| U-M204, U-M603 / PDF p4 | M2 schedules; M6 time-of-day control | Production time/weekly engine/owner integration compiled; calendar, DST, replay and controller restrictions host-tested. Actual device/feature acceptance pending |
+| TA-01 / reported approval | Two physically separate PIR sensors | E2 GPIO4 / M2 GPIO6 and all 15 assignments unchanged; physical inspection still pending |
+| R6-A,B / user | Sole loop owner, trusted nonblocking time, loss/retry/corrections | Service adapter plus pure trusted clock and retry policy; source review, compilation and 54 time cases |
+| R6-C,D / user | CRUD, next occurrence, bounded weekly recurrence, DST/restart/replay | Max16 definitions, revision guarded mutations, first-fold/skip-gap, durable claim; 39 scheduler cases plus configuration/API/integration tests |
+| R6-E,F / user | Respect M2/M6 interfaces, modes, faults and STOP | Existing controllers own decisions; 31 service-owner cases plus unchanged controller regression suites; physical gates remain false |
+| R6-G,H / user | Safe validated persistent settings, failures, versioning and endurance | Schema1 two-slot NVS journal, commit/readback, defaults/read-only recovery, deliberate writes/cooldown; 39 production journal/config cases |
+| R6-I,Q / user | Authenticated bounded API and security review | Shared authentication/framing, strict mutation schema, current epoch, two-slot TTL queue; 21 service API/queue cases plus 96 baseline network cases; ESP32 HTTP execution pending |
+| R6-J,K,N / user | Schedule/settings UI, errors, mobile, accessibility | 25 frontend and 34 Edge simulated-API browser checks; no device claim |
+| R6-L / user | Responsive polling and safe flash strategy | Dedicated worker, zero-wait loop access, bounded snapshots, no flash handoff during existing motor energization; actual flash/limit/STOP latency remains unmeasured |
+| R6-M,P / user | Preserve baseline and run real verification | Baseline278/16/20 independently rerun; final 477/25/34 plus build/GPIO/four-assets checks passed; see validation record |
+| R6-O,R / user | Documentation and shared private repository | Three new service documents; README/architecture/API/dashboard/network/security/register/validation updated; exact commit/push evidence is in external Round 6 completion report |
+| D-R6 / engineering | Policy values and safe restart behavior | Berlin, supported 2024..2037, 16 schedules,2-second window,30-minute trust,2-second flash cooldown and Manual restart are documented design decisions, not PDF numeric requirements |
+
+The PDF's common platform, final report/wiring diagram, team repository, demonstration/testing and grading obligations below remain authoritative. Software checks do not substitute for the 5-10 page university report, Fritzing/KiCad wiring diagram, physical feature demonstration or evaluation. Submission is December 17 and evaluation December 18, 2026; those deliverables remain team work to complete.
+
+Reviewed: 2026-12-16. Scope: the Round 1 foundation, Round 2 E2/GPIO work, Round 3 M2, Round 4 hardware-independent M6 and Round 5 local Wi-Fi/HTTP dashboard and validated unified control. Round 6 adds trusted time, scheduling and safe persistent settings. All physical feature and on-device networking acceptance remains pending.
 
 ## Sources and interpretation
 
@@ -19,6 +38,7 @@ Requirements are paraphrased. Keep these sources distinct:
 | R3 | User's authorized Round 3 pasted-text request for M2 sensors, relays, RGB, Manual/Automatic control and testable architecture, reviewed for this update on 2026-12-14 |
 | R4 | User's authorized Round 4 pasted-text request, "M6 Smart Curtains - Complete Control Logic, Motor Architecture, Limit Switch Safety and Host Testing", reviewed on 2026-12-14 |
 | R5 | User's authorized Round 5 pasted-text request, "Wi-Fi Connectivity, Embedded Web Server, Professional Dashboard and Unified Control", reviewed on 2026-12-14 |
+| R6 | User-authorized Round 6 pasted-text request for time/scheduling, persistence, API/dashboard integration and complete verification; reviewed 2026-12-16 |
 | D | Engineering decision or proposed verification method; not an invented university requirement |
 
 The common platform on PDF p2 is presented in a table headed **Recommendation**. The common base is required by p1, but the listed implementation options must not all be converted into independent mandates. For example, the PDF allows Arduino-ESP32 or ESP-IDF, MQTT or the ESP32 web server, and several dashboard choices. PlatformIO and concurrent FreeRTOS tasks are recommendations. The user specifically selects PlatformIO and Arduino-ESP32 for this project.
@@ -72,10 +92,10 @@ Round 5 adds implemented station/retry policy, an embedded HTTP owner, authentic
 | U-M201 | p4, M2 | Use an LDR and PIR, a 2-4 channel relay module and a WS2812B strip. | M2 sensor-processing sources and inhibited two-relay/RGB boundary are implemented and passed Round 3 software verification. User selects KY-018, a separate HC-SR501, RBS16464 two-channel relay and 15-pixel strip. LDR calibration/polarity remain unconfirmed; sensor reads and outputs are disabled. Actual relay/strip drivers and all physical acceptance are deferred. |
 | U-M202 | p4, M2 | Control lights remotely from a web page or phone app over Wi-Fi/MQTT. | Round 5 implements station/HTTP/UI and validated M2 command/status dispatch through its existing controller. Source never drives relays/strip directly. Final software/browser outcomes are in [validation](validation.md); real-device command delivery, displayed-state verification and physical outputs remain pending. |
 | U-M203 | p4, M2 | Provide automatic and manual modes. | Software implemented with protected explicit Manual requests, sensor-constrained Automatic logic and OFF/fresh-sample mode transitions. The 45 M2 cases passed in Round 3 and again unchanged in Round 4. Detailed policies are engineering decisions in R3 below; physical acceptance remains pending. |
-| U-M204 | p4, M2 | Provide schedules. | Validated schedule-request interface only; no clock, timezone/recurrence service, editor or persistence. Scheduled scenes are constrained by Automatic mode, trusted clock and valid dark-motion conditions. Full schedule functionality remains deferred. User additionally requests configurable schedules. |
+| U-M204 | p4, M2 | Provide schedules. | Round 6 implements trusted Berlin time, weekly recurrence, durable definitions/claims, CRUD API and dashboard. Existing Automatic/trusted-clock/valid-sensor restrictions remain. Host/build/browser verification passed; physical schedule acceptance is pending. See [scheduling](scheduling.md). |
 | U-M601 | p4, M6 | Use a BH1750 light sensor and limit switches. | BH1750 acquisition protocol/decoder and light/limit qualification are implemented, compiled and host-tested: 10 protocol cases plus 34 input cases. Physical I2C/limit initialization remains disabled; no sensor reading or switch wiring is physically verified. Two switches are the user's hardware choice, not a count specified by the PDF. |
 | U-M602 | p4, M6 | Use a 28BYJ-48 stepper motor and ULN2003 driver. | A bounded logical step planner, motor-request interface and inhibited output boundary are implemented and covered by 24 motor cases plus FSM integration cases. Real ULN2003 GPIO drive is not implemented/enabled. Sequence, direction, power, mechanics and travel distance remain unverified; logical steps do not prove physical motion or position. |
-| U-M603 | p4, M6 | Open/close curtains according to light level, time of day or dashboard commands. | Complete hardware-independent FSM/light/manual/time-event logic retains its 47 Round 4 cases. Round 5 adds dashboard Open/Close/Stop/mode/fault-recovery dispatch through that controller. The user requests all three sources; shared civil-time services, actual motor movement and physical feature acceptance remain pending. No web request can enable hardware, assert trusted time or bypass M6 safety. |
+| U-M603 | p4, M6 | Open/close curtains according to light level, time of day or dashboard commands. | Complete hardware-independent FSM/light/manual/time-event logic retains its 47 Round 4 cases. Round 5 adds dashboard Open/Close/Stop/mode/fault-recovery dispatch through that controller. The user requests all three sources; Round 6 now supplies shared trusted civil-time events and durable replay claims; actual motor movement and physical feature acceptance remain pending. No web request can enable hardware, assert trusted time or bypass M6 safety. |
 
 ## TA condition
 
@@ -227,11 +247,11 @@ These are engineering matters to resolve in later rounds, not hidden university 
 - E2 now has the 10-second default, bounded timeout configuration, last-HIGH refresh policy and 60-second warm-up assumption described above. Validate real PIR warm-up/output timing and LED operation before accepting the hardware feature. The PDF supplies no numeric timing values.
 - M2 now has the engineering logic and candidate defaults in [M2 implementation](m2-implementation.md): protected Manual control, valid dark-plus-motion Automatic control, OFF/fresh-data mode transitions and constrained schedule requests. Round 3 build/host verification passed; characterize actual LDR polarity/thresholds before implementing reviewed drivers and future service integration. No threshold, default color or dimming number is supplied by the PDF.
 - M6's logical thresholds, precedence, endpoint/unknown position, bounded homing/motion and faults are now defined in [M6 implementation](m6-implementation.md) and host-tested. Physically validate the motor/driver phase order, direction, endstop wiring, mechanism, travel/step bounds and any homing procedure before providing driver capability. The PDF specifies neither a homing algorithm nor numeric travel/light settings.
-- Choose shared trusted time, timezone/DST, recurrence/editing/persistence and durable delivery. M2's schedule scene remains constrained by dark-motion conditions; M6 time commands obey safety restrictions independently of lux. Both require trusted time. Their schedule policies remain unchanged; M6's RAM replay ledger does not survive restart. Round 5 implements network reconnection but not civil-time trust or full persistent schedules.
-- Dashboard validation, bearer/session authentication, origin/rate policy and ignored local credential provisioning are now selected and implemented as [security](security.md) engineering decisions. Physical network/load testing, TLS/persistent secure provisioning and durable configuration/history remain future work. No specific authentication technology is prescribed by the PDF.
+- Round 6 selects trusted Berlin time, weekly recurrence/editing/persistence and durable claim-before-delivery. M2's schedule scene remains constrained by dark-motion conditions; M6 time commands obey safety restrictions independently of lux. Both require trusted time. Their schedule policies remain unchanged; M6's RAM replay ledger does not survive restart. Round 6 adds the shared clock, persistent schedules and restart protection; real-device operation remains pending.
+- Dashboard validation, bearer/session authentication, origin/rate policy and ignored local credential provisioning are now selected and implemented as [security](security.md) engineering decisions. Physical network/load testing, TLS/persistent secure provisioning and long-term audit history remain future work; safe settings and bounded replay history are implemented in Round 6. No specific authentication technology is prescribed by the PDF.
 - Keep any future implementation plan within the selected mandatory feature scope unless the team explicitly adds bonus work.
 
-## Optional requirements excluded from Rounds 1-5
+## Optional requirements excluded from Rounds 1-6
 
 PDF pp2 and 7-9 allow up to 5% bonus. A hard feature or a high-quality model can earn at most 2.5% for that pair, even if both are attempted. Cross-team integration can earn another 2.5%. None is mandatory or selected for this round.
 

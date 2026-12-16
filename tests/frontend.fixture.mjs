@@ -1,5 +1,16 @@
 // Synthetic browser/API contract fixture only. This is not device evidence,
 // production dashboard fallback data, or a credential provisioned on hardware.
+export function makeServices() {
+  return {
+    schema: 1, sequence: 0, epoch: 1, revision: 1,
+    storage: { state: 'ready', ready: true, writable: true, pending: false },
+    time: { trusted: false, reason: 'not_synchronized', timezone: 'Europe/Berlin', generation: 0, utc: null, local: null, last_sync_utc: null },
+    configuration: { e2_timeout_ms: 10000,
+      m2: { timeout_ms: 10000, threshold: 1800, hysteresis: 200, polarity: 'higher', calibrated: false, automatic: false, r1: false, r2: false, strip: false, r: 255, g: 255, b: 255, brightness: 64 },
+      m6: { dark_lux: 100, bright_lux: 500, stable_ms: 2000, cooldown_ms: 5000, automatic: false } },
+    schedules: [], operations: [], scheduled_results: [],
+  };
+}
 export function makeStatus() {
   return {
     schema: 1, session: '0123456789abcdef0123456789abcdef', sequence: 1,

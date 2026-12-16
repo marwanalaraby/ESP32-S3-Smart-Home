@@ -1,4 +1,20 @@
-# Local dashboard security - Round 5
+# Local dashboard security - Round 6
+
+## Focused Round 6 review
+
+| Surface | Reviewed control / remaining limit |
+| --- | --- |
+| Unauthorized modification / session race | Existing Bearer, current X-Session, exact numeric Host and matching present Origin, final captured-epoch check; bounded queue rechecks epoch/TTL |
+| CSRF / request abuse | No CORS; exact JSON framing and 256-byte cap; strict flat ASCII grammar/types/allowed fields; shared rate policy; settings cannot occupy priority STOP storage |
+| Schedule injection / time spoofing | Closed target/action enums, numeric/weekday limits, max16, revision/collision checks; no executable expressions, user clock or sequence/claim fields |
+| Persistent corruption / unknown schema | CRC, required shape/type and cross-field checks, inactive-slot transaction/readback, explicit read-only states; no automatic erase/migration |
+| Replay / stale browser | Durable date claims and event sequence before dispatch; trust/generation/deadline/revision revalidation; draft revision preservation; no automatic retry after uncertain POST |
+| Unsafe restoration | Manual safe startup; no ON flags, movement, homing, position, clock trust or command queues restored; faults/STOP/controller checks preserved |
+| Secrets | Credential provisioning unchanged; no token/password/session stored in the new NVS namespace or service JSON; generated/private files stay ignored |
+| Time source / storage trust | SNTP has no authentication; CRC is not a MAC and NVS settings are not encrypted; an attacker with bearer/device access can alter schedules |
+| Responsiveness | Fixed workspaces/rings/queues and zero-wait loop locks; dedicated worker, cooldown and motor-active write handoff gate; actual cache-stall/STOP latency needs device measurement |
+
+Review covered production parser, journal, service ownership, common HTTP authorization, STOP ordering and frontend request/feedback handling. Host tests exercise actual policies and realistic storage faults; browser fixtures test the actual UI but do not independently run ESP-IDF HTTP callbacks. Plain HTTP/LAN interception and physical flash/power-loss behavior remain explicit limits. No hardware-gate API, new unencrypted credential store or unauthenticated configuration endpoint was introduced. See [storage](persistent-configuration.md) for recovery/endurance details.
 
 The dashboard uses a locally configured bearer token plus a short-lived command session, strict request validation and constrained controller delivery. This is an engineering policy for a trusted local university prototype, not a security requirement invented from the PDF. All physical outputs remain inhibited. Implemented policy, compiled firmware, native tests, browser tests and physical tests are different evidence categories; final outcomes are in [validation](validation.md).
 
@@ -30,7 +46,7 @@ The root owner performs session rotation, then the status API exposes only the c
 
 The request's authorized revision is captured under the mutex and bound again at final enqueue. This closes the race where an older authenticated HTTP request could otherwise be stamped with a newly reconnected session's epoch. A queue epoch check immediately before controller dispatch further rejects retained old work. Remote requests are not persisted across reset or automatically replayed after reconnect; the browser treats lost/changed-session outcomes as unconfirmed.
 
-The network session is separate from the M2/M6 trusted civil-time interfaces. A dashboard command cannot set time validity, bypass M6 replay/safety state or implement persistent schedules. M6's own scheduling sequence ledger remains RAM-only as documented in [M6 implementation](m6-implementation.md).
+The network session is separate from the M2/M6 trusted civil-time interfaces. A dashboard command cannot set time validity or bypass M6 replay/safety state. The new schedule routes manage validated persistent definitions only. The service adds durable claims; M6's controller-local sequence ledger remains RAM-only as documented in [M6 implementation](m6-implementation.md).
 
 ## Host, Origin and browser defenses
 
@@ -62,4 +78,4 @@ Neither HTTP 202 nor a controller-accepted result proves physical action. Queue 
 
 Production policy, parser/broker/dispatch and status tests use native code; they do not execute the ESP32 radio, HTTPD threads or TCP paths. Frontend/browser tests use their documented environment and do not prove device serving unless an actual device was involved. Final commands/counts/build/browser outcomes are in [validation](validation.md), [API reference](api-reference.md), [dashboard](dashboard.md) and the completion report.
 
-Physical association/reconnect, authenticated device requests, exhaustion/recovery, event-delivery timing, task stack/heap use, rejected-body behavior and control-loop latency remain device tests. TLS, persistent secure provisioning, multiple users/roles, durable command history, full scheduling and WAN/cloud access are not implemented. No firmware upload, radio-on-device test or actuator energization is claimed in Round 5.
+Physical association/reconnect, authenticated device requests, exhaustion/recovery, event-delivery timing, task stack/heap use, rejected-body behavior and control-loop latency remain device tests. TLS, persistent secure provisioning, multiple users/roles, durable command audit history and WAN/cloud access are not implemented. No firmware upload, radio-on-device test or actuator energization is claimed in Round 6.

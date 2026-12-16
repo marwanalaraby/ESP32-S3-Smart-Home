@@ -7,7 +7,7 @@ from pathlib import Path
 def generate(root):
     assets = [('index.html', '/', 'text/html; charset=utf-8'),
               ('styles.css', '/styles.css', 'text/css; charset=utf-8'),
-              ('app.js', '/app.js', 'text/javascript; charset=utf-8')]
+              ('app.js', '/app.js', 'text/javascript; charset=utf-8'), ('services.js', '/services.js', 'text/javascript; charset=utf-8')]
     lines = ['// Generated from web/. Do not edit or commit.', '#pragma once',
              '#include <cstddef>', '#include <cstdint>', 'namespace embedded_web {']
     entries = []
@@ -41,7 +41,7 @@ def main():
     target.parent.mkdir(parents=True, exist_ok=True)
     if not target.is_file() or target.read_bytes() != expected:
         target.write_bytes(expected)
-    print('Embedded three local dashboard assets into ignored .pio/generated/web_assets.h')
+    print('Embedded four local dashboard assets into ignored .pio/generated/web_assets.h')
 
 if __name__ == '__main__':
     main()

@@ -71,6 +71,10 @@ public:
     Result command(std::uint32_t nowMs, Command command);
     Result setMode(std::uint32_t nowMs, Mode mode);
     Result clearFault(std::uint32_t nowMs);
+    // Safe runtime automatic preferences only; never resets faults, position,
+    // driver/direction verification, motion deadlines or the sequence ledger.
+    bool setAutomaticConfig(std::uint32_t nowMs, float darkLux, float brightLux,
+                            std::uint32_t stableMs, std::uint32_t cooldownMs);
     void setClockVerified(std::uint32_t nowMs, bool verified);
     Result submitSchedule(std::uint32_t nowMs, ScheduleEvent event);
     void reportStepBudgetExceeded(std::uint32_t nowMs);

@@ -398,6 +398,20 @@ void CurtainLogic::tick(std::uint32_t nowMs) {
 }
 const Status& CurtainLogic::status() const { return status_; }
 const Config& CurtainLogic::config() const { return config_; }
+bool CurtainLogic::setAutomaticConfig(std::uint32_t nowMs, float darkLux, float brightLux,
+                                      std::uint32_t stableMs, std::uint32_t cooldownMs) {
+    evaluateSafety(nowMs);
+    if (!status_.initialized) return false;
+    Config next=config_;
+    next.closeDarkLux=darkLux; next.openBrightLux=brightLux;
+    next.autoStableMs=stableMs; next.minMoveCooldownMs=cooldownMs;
+    if (!valid(next)) return false;
+    if (config_.closeDarkLux==darkLux && config_.openBrightLux==brightLux &&
+        config_.autoStableMs==stableMs && config_.minMoveCooldownMs==cooldownMs) return true;
+    if (moving() && status_.source==Source::Light) stop(nowMs,true);
+    config_=next; resetDwell(); haveLight_=false; status_.light.fresh=false;
+    return true;
+}
 
 void publishLimits(CurtainLogic& controller, std::uint32_t nowMs,
                    LimitSnapshot sample, bool newAcquisition) {

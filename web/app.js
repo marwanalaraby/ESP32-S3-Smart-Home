@@ -129,6 +129,15 @@ export function createDashboard({ document: doc, window: win, fetchImpl = win.fe
   const state = { token: '', authenticated: false, session: '', latest: null, connection: 'disconnected', lastSuccessMs: -Infinity,
     generation: 0, requestSerial: 0, appliedSerial: 0, pollBusy: false, pollTimer: null, getAbort: null,
     sending: false, stopping: false, intents: [], dirty: new Set(), destroyed: false, wantsPoll: false };
+  let servicesPanel = null;
+  if (doc.getElementById('scheduling')) {
+    import('/services.js').then(module => {
+      if (state.destroyed) return;
+      servicesPanel = module.createServicesPanel({ document: doc, window: win, api: request, fresh,
+        context: () => ({ authenticated: state.authenticated, session: state.session, epoch: state.latest?.network.epoch, latest: state.latest }) });
+      if (state.latest) void servicesPanel.refresh();
+    }).catch(() => { doc.getElementById('services-message').textContent = 'Schedule interface unavailable. Local controls remain independent.'; });
+  }
   const listeners = [];
   const on = (target, event, handler) => { target.addEventListener(event, handler); listeners.push([target, event, handler]); };
   const text = (id, value) => { $(id).textContent = String(value); };
@@ -331,13 +340,14 @@ export function createDashboard({ document: doc, window: win, fetchImpl = win.fe
       if (!validStatus(body)) throw new ApiFailure('Status format is incompatible. Controls remain unavailable.');
       if (!acceptsStatus(state.latest, body)) return false;
       if (state.session && state.session !== body.session) {
+        servicesPanel?.reset();
         for (const intent of state.intents) if (['queued', 'sending'].includes(intent.result)) intent.result = 'unconfirmed';
         state.dirty.clear();
         notice('The device session changed. Previous requests are unconfirmed and will not be replayed.');
       }
       state.appliedSerial = serial; state.authenticated = true; state.session = body.session;
       state.latest = body; state.lastSuccessMs = now(); state.connection = 'connected';
-      reconcileResults(body); renderStatus(body);
+      reconcileResults(body); renderStatus(body); void servicesPanel?.refresh();
       return true;
     } catch (error) {
       if (generation !== state.generation || state.destroyed || doc.hidden) return false;
@@ -360,7 +370,7 @@ export function createDashboard({ document: doc, window: win, fetchImpl = win.fe
     state.pollTimer = null; state.getAbort = null; state.pollBusy = false; state.wantsPoll = false;
     state.token = ''; state.authenticated = false; state.session = ''; state.latest = null;
     state.connection = 'disconnected'; state.lastSuccessMs = -Infinity; state.appliedSerial = 0;
-    state.sending = false; state.stopping = false; state.intents = []; state.dirty.clear();
+    state.sending = false; state.stopping = false; state.intents = []; state.dirty.clear(); servicesPanel?.reset();
     $('access-token').value = '';
     if ($('recovery-dialog').open) $('recovery-dialog').close();
     resetDisplay(); renderHistory(); renderDrafts(); connectionView(); notice(message, message ? 'error' : 'info');
@@ -461,7 +471,7 @@ export function createDashboard({ document: doc, window: win, fetchImpl = win.fe
   on(win, 'pagehide', () => clearConnection());
   const ageTimer = win.setInterval(() => { if (!state.destroyed) { connectionView(); if (state.latest) reconcileResults(state.latest); } }, 500);
   resetDisplay(); renderHistory(); renderDrafts(); connectionView();
-  return { destroy() { state.destroyed = true; clearConnection(); win.clearInterval(ageTimer); for (const [target, event, handler] of listeners) target.removeEventListener(event, handler); },
+  return { destroy() { servicesPanel?.destroy(); state.destroyed = true; clearConnection(); win.clearInterval(ageTimer); for (const [target, event, handler] of listeners) target.removeEventListener(event, handler); },
     inspect() { return { authenticated: state.authenticated, connection: state.connection, session: state.session, fresh: fresh(), pendingCount: state.intents.filter(item => item.result === 'queued').length }; } };
 }
 

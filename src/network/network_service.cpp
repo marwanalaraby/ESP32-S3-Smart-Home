@@ -33,7 +33,8 @@ bool wifiConfigured(dashboard::LocalCredentials credentials) {
 }  // namespace
 
 namespace dashboard {
-void NetworkService::begin() {
+void NetworkService::begin(services::Services* services) {
+    services_=services;
     mutex_ = xSemaphoreCreateMutex();
     if (!mutex_) return;
     const auto credentials = localCredentials();
@@ -131,10 +132,10 @@ bool NetworkService::startHttp() {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.core_id = 0; config.task_priority = 2; config.stack_size = 12288;
     config.server_port = 80; config.max_open_sockets = 4; config.backlog_conn = 4;
-    config.max_uri_handlers = 5; config.max_resp_headers = 12;
+    config.max_uri_handlers = 11; config.max_resp_headers = 12;
     config.lru_purge_enable = true; config.recv_wait_timeout = 1; config.send_wait_timeout = 1;
     if (httpd_start(&http_, &config) != ESP_OK) return false;
-    const char* paths[] = {"/", "/styles.css", "/app.js", "/api/status", "/api/commands"};
+    const char* paths[] = {"/", "/styles.css", "/app.js", "/services.js", "/api/status", "/api/commands"};
     for (const char* path : paths) {
         httpd_uri_t uri = {};
         uri.uri = path; uri.method = std::strcmp(path, "/api/commands") == 0 ? HTTP_POST : HTTP_GET;
@@ -142,6 +143,14 @@ bool NetworkService::startHttp() {
         if (httpd_register_uri_handler(http_, &uri) != ESP_OK) {
             // Startup-only I/O worker cleanup, never the control loop/handler.
             httpd_stop(http_); http_ = nullptr; return false;
+        }
+    }
+    const char* servicePaths[]={"/api/configuration","/api/schedules","/api/time"};
+    for (const char* path:servicePaths) {
+        const unsigned methods=std::strcmp(path,"/api/time")==0?1U:2U;
+        for (unsigned i=0;i<methods;++i) {
+            httpd_uri_t uri={}; uri.uri=path; uri.method=i?HTTP_POST:HTTP_GET; uri.handler=route; uri.user_ctx=this;
+            if (httpd_register_uri_handler(http_,&uri)!=ESP_OK) { httpd_stop(http_); http_=nullptr; return false; }
         }
     }
     if (httpd_register_err_handler(http_, HTTPD_404_NOT_FOUND, notFound) != ESP_OK) {
@@ -205,6 +214,8 @@ esp_err_t NetworkService::handle(httpd_req_t* r) {
     if (std::strchr(r->uri, '?')) return error(r, "400 Bad Request", "invalid_request", "Query parameters are not supported");
     if (std::strcmp(r->uri, "/api/status") == 0) return statusRequest(r);
     if (std::strcmp(r->uri, "/api/commands") == 0) return commandRequest(r);
+    if (std::strcmp(r->uri,"/api/configuration")==0 || std::strcmp(r->uri,"/api/schedules")==0 ||
+        std::strcmp(r->uri,"/api/time")==0) return serviceRequest(r);
     if (r->content_len != 0) return error(r, "400 Bad Request", "invalid_request", "Static GET requests have no body");
     headers(r); httpd_resp_set_hdr(r, "Content-Encoding", "gzip");
     for (const auto& asset : embedded_web::assets) {
@@ -229,24 +240,30 @@ esp_err_t NetworkService::statusRequest(httpd_req_t* r) {
     headers(r); httpd_resp_set_type(r, "application/json");
     return httpd_resp_send(r, copy, length);
 }
-esp_err_t NetworkService::commandRequest(httpd_req_t* r) {
+bool NetworkService::receiveJson(httpd_req_t* r,char* body,std::size_t& size) {
+    auto fail=[&](httpd_req_t* request,const char* status,const char* code,const char* message) { error(request,status,code,message); return false; };
     char type[40], transfer[2];
     const bool transferPresent = httpd_req_get_hdr_value_str(r, "Transfer-Encoding", transfer, sizeof(transfer)) != ESP_ERR_NOT_FOUND;
     if (!header(r, "Content-Type", type, sizeof(type)) || std::strcmp(type, "application/json") != 0 ||
         transferPresent)
-        return error(r, "415 Unsupported Media Type", "unsupported_content", "Use application/json with Content-Length");
-    const auto auth = authorize(r, false, false);  // No rate debit before classifying a real STOP.
-    if (auth != netpolicy::AuthResult::Ok) return authError(r, auth);
-    char body[257]; std::size_t offset = 0; unsigned reads = 0;
+        return fail(r, "415 Unsupported Media Type", "unsupported_content", "Use application/json with Content-Length");
+    const auto auth = authorize(r, false, false);
+    if (auth != netpolicy::AuthResult::Ok) { authError(r,auth); return false; }
+    std::size_t offset = 0; unsigned reads = 0;
     const std::uint32_t started = millis();
     while (offset < r->content_len && reads++ < 8) {
         const int n = httpd_req_recv(r, body + offset, r->content_len - offset);
-        if (n <= 0) return error(r, "408 Request Timeout", "request_timeout", "Request body was incomplete");
+        if (n <= 0) return fail(r, "408 Request Timeout", "request_timeout", "Request body was incomplete");
         offset += static_cast<std::size_t>(n);
         if (static_cast<std::uint32_t>(millis()-started) >= 1000)
-            return error(r, "408 Request Timeout", "request_timeout", "Request body took too long");
+            return fail(r, "408 Request Timeout", "request_timeout", "Request body took too long");
     }
-    if (offset != r->content_len) return error(r, "400 Bad Request", "incomplete_body", "Request body was too fragmented");
+    if (offset != r->content_len) return fail(r, "400 Bad Request", "incomplete_body", "Request body was too fragmented");
+    size=offset; return true;
+}
+esp_err_t NetworkService::commandRequest(httpd_req_t* r) {
+    char body[257]; std::size_t offset=0;
+    if (!receiveJson(r,body,offset)) return ESP_FAIL;
     Command command;
     const auto parsed = parseCommand(body, offset, command);
     if (parsed != ParseResult::Ok) return error(r, "400 Bad Request", parseError(parsed), "Command does not match the documented schema");
@@ -267,6 +284,38 @@ esp_err_t NetworkService::commandRequest(httpd_req_t* r) {
     return httpd_resp_send(r, response, n);
 }
 
+esp_err_t NetworkService::serviceRequest(httpd_req_t* r) {
+    if (!services_) return error(r,"503 Service Unavailable","services_unavailable","Time and configuration service is unavailable");
+    return r->method==HTTP_GET?serviceReadRequest(r):serviceWriteRequest(r);
+}
+esp_err_t NetworkService::serviceReadRequest(httpd_req_t* r) {
+    std::uint32_t authorizedRevision=0;
+    const auto auth=authorize(r,false,true,&authorizedRevision);
+    if (auth!=netpolicy::AuthResult::Ok) return authError(r,auth);
+    char copy[8192];
+    const auto size=services_->copyStatus(copy,sizeof(copy),millis(),authorizedRevision);
+    if (!size) return error(r,"503 Service Unavailable","stale_status","A fresh configuration snapshot is unavailable");
+    headers(r); httpd_resp_set_type(r,"application/json"); return httpd_resp_send(r,copy,size);
+}
+esp_err_t NetworkService::serviceWriteRequest(httpd_req_t* r) {
+    char body[257]; std::size_t size=0;
+    if (!receiveJson(r,body,size)) return ESP_FAIL;
+    services::Mutation mutation={};
+    const auto parsed=services::parseMutation(std::strcmp(r->uri,"/api/schedules")==0,body,size,mutation);
+    if (parsed!=ParseResult::Ok) return error(r,"400 Bad Request",parseError(parsed),"Settings do not match the documented schema");
+    std::uint32_t authorizedRevision=0;
+    const auto auth=authorize(r,false,true,&authorizedRevision);
+    if (auth!=netpolicy::AuthResult::Ok) return authError(r,auth);
+    if (!takeLock(mutex_)) return error(r,"503 Service Unavailable","busy","Settings queue is busy");
+    std::uint32_t id=0;
+    const bool queued=authorizedEpochCurrent(authorizedRevision,activeRevision_,revision_.load(),
+        linkEventUp_.load(),security_.sessionValid(millis())) && services_->enqueue(mutation,authorizedRevision,millis(),id);
+    char session[33]; std::memcpy(session,session_,sizeof(session)); xSemaphoreGive(mutex_);
+    if (!queued) return error(r,"503 Service Unavailable","queue_unavailable","Settings request was not queued");
+    headers(r); httpd_resp_set_status(r,"202 Accepted"); httpd_resp_set_type(r,"application/json");
+    char response[112]; const int n=snprintf(response,sizeof(response),"{\"ok\":true,\"id\":%lu,\"session\":\"%s\"}",static_cast<unsigned long>(id),session);
+    return httpd_resp_send(r,response,n);
+}
 bool NetworkService::take(std::uint32_t nowMs, Pending& command) {
     if (!takeLock(mutex_)) return false;
     const bool ready = connected_ && linkEventUp_.load() && activeRevision_ == revision_.load() && security_.sessionValid(nowMs);

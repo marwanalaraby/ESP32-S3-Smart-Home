@@ -1,6 +1,7 @@
 #pragma once
 
 #include "commands.h"
+#include "../services/time/civil_time.h"
 #include <ArduinoJson.h>
 #include "../features/e2_hallway/e2_logic.h"
 #include "../features/m2_lighting/m2_outputs.h"
@@ -8,6 +9,7 @@
 
 namespace dashboard {
 struct Snapshot {
+    const services::ClockStatus* civilClock;
     const char* firmware;
     std::uint64_t uptimeMs;
     std::uint32_t freeHeap;

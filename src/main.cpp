@@ -24,6 +24,7 @@ e2::Hallway hallway;
 m2::Lighting roomLighting;
 m6::Curtains curtains;
 dashboard::NetworkService network;
+services::Services systemServices;
 uint32_t lastStatusMs = 0;
 
 void printStartupDiagnostics() {
@@ -31,7 +32,7 @@ void printStartupDiagnostics() {
     // Read chip capacity only after the core confirms PSRAM initialization.
     const uint32_t psramBytes = psramFound() ? esp_spiram_get_size() : 0;
     Serial.printf("\n=== %s ===\n", app_config::kProjectName);
-    Serial.printf("Firmware: %s | Round 5 local dashboard\n", app_config::kVersion);
+    Serial.printf("Firmware: %s | Round 6 scheduling and configuration\n", app_config::kVersion);
     Serial.printf("Chip: %s rev %u | cores: %u | CPU: %u MHz\n",
                   ESP.getChipModel(), static_cast<unsigned>(ESP.getChipRevision()),
                   static_cast<unsigned>(ESP.getChipCores()),
@@ -73,7 +74,8 @@ void setup() {
     hallway.begin(lastHeartbeatMs);
     roomLighting.begin(lastHeartbeatMs);
     curtains.begin(lastHeartbeatMs);
-    network.begin();
+    systemServices.begin();
+    network.begin(&systemServices);
 }
 
 void loop() {
@@ -81,10 +83,14 @@ void loop() {
     hallway.update(nowMs);
     roomLighting.update(nowMs);
     curtains.update(nowMs);
+    const auto monotonicMs=static_cast<uint64_t>(esp_timer_get_time())/1000U;
+    systemServices.network(network.linkUp(),network.observedRevision());
+    systemServices.update(millis(),monotonicMs,curtains.status().motor.energize);
     // The loop is the only controller owner. Network tasks only enqueue/copy;
     // shared access here is always zero-wait. Recheck epoch at dispatch start.
     dashboard::Pending command;
     if (network.take(millis(), command) && network.current(command)) {
+        if (dashboard::isStop(command.command)) systemServices.cancelCurtains();
         const auto result = dashboard::dispatch(command.command, millis(), hallway,
                                                 roomLighting.control(), curtains.control());
         network.finish(command, result);
@@ -92,11 +98,15 @@ void loop() {
         // snapshot work. Never duplicate actuator logic in the network layer.
         hallway.update(millis()); roomLighting.update(millis()); curtains.update(millis());
     }
+    systemServices.control().apply(millis(),static_cast<uint64_t>(esp_timer_get_time())/1000U,
+                                   hallway,roomLighting.control(),curtains.control());
     const uint32_t statusMs = millis();
     if (static_cast<uint32_t>(statusMs - lastStatusMs) >= 250) {
         lastStatusMs = statusMs;
         dashboard::Snapshot snapshot = {};
         snapshot.firmware = app_config::kVersion;
+        const auto clock=systemServices.control().time(static_cast<uint64_t>(esp_timer_get_time())/1000U);
+        snapshot.civilClock=&clock;
         snapshot.uptimeMs = static_cast<uint64_t>(esp_timer_get_time()) / 1000U;
         snapshot.freeHeap = ESP.getFreeHeap(); snapshot.freePsram = ESP.getFreePsram();
         snapshot.hallway = hallway.status(); snapshot.hallwayTimeout = hallway.timeoutMs();
@@ -105,6 +115,8 @@ void loop() {
         snapshot.lightingOutput = roomLighting.outputStatus();
         snapshot.curtains = curtains.status(); snapshot.motorOutput = curtains.outputStatus();
         network.publish(snapshot);
+        systemServices.readiness(roomLighting.status(),curtains.status());
+        systemServices.publish(millis(),static_cast<uint64_t>(esp_timer_get_time())/1000U);
     }
 
     // Unsigned subtraction remains valid when millis() rolls over.

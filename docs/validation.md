@@ -1,5 +1,26 @@
 # Verification records
 
+## Round 6 - completed December 16, 2026
+
+**477 native cases, 25 frontend cases and 34 Edge browser checks passed, zero failures. Firmware compilation, all 15 GPIO assignments and all four embedded assets passed. No ESP32 upload, physical Wi-Fi/NTP/NVS test, sensor test or actuator operation occurred.** The expected Round 5 baseline `a547d7471a18353d58e9a8f29e7763b5dc572a0f` was clean/synchronized before changes; its 278 native/16 frontend/20 browser cases and build/assets/GPIO were independently rerun successfully before implementation.
+
+| Actual command from repository root | Final outcome / evidence category |
+| --- | --- |
+| `python tools/run_host_tests.py` | Exit 0: original 278 unchanged; time 54, configuration 39, scheduler 39, service API/queue 21, service owner 31, service JSON 15; total 477 |
+| `node --test tests/frontend.test.mjs` | Exit 0: original 16 plus 9 service cases  = 25 |
+| `node tools/test_dashboard_browser.mjs --playwright <local-playwright-core-index.mjs> --out <output-directory>` | Exit 0: original 20 plus 14 schedule/settings cases  = 34; existing headless Edge against synthetic localhost API |
+| `python -m platformio run -e waveshare_n8r8` | Exit 0 SUCCESS 44.35 s; RAM 133248/327680 (40.7%); flash 823145/3342336 (24.6%) |
+| `python tools/check_web_assets.py` | Exit 0: four gzip assets found in actual firmware and decompress to exact source bytes |
+| `python tools/check_gpio_map.py` | Exit 0: all 15 unchanged unique assignments; separate PIR4/6 preserved |
+
+Tests use strict MSVC 19.51.36263 with C++14, /W4 /WX. Original feature/network C++ test files are unchanged. New tests execute production code: real platform calendar/DST, trust/retry, CRUD/revision/collision validation, actual journal serialization with read/write/partial-record/CRC/schema faults, minute windows/durable replay, M2/M6 interfaces, settings acknowledgement/failures/cooldown/STOP and bounded full-table/result-ring encoders. Browser tests exercise production HTML/CSS/modules and memory-only authentication using a clearly synthetic API; fixture acceptance is not ESP32 HTTP/storage testing.
+
+Implementation corrections during verification included test-runner link/include dependencies, deliberate active-slot verification after corruption, semantic fault fixtures needing owned JSON strings, and late-night next-date search across spring DST. Final logs are outside the repository in the Round 6 completion evidence; earlier failed/preliminary attempts are not the claimed final results.
+
+Physical acceptance remains pending: SNTP/DNS/retry/drift, flash power-loss recovery/capacity/endurance, HTTP/task stack/heap high-water marks, loop/limit/STOP latency during NVS writes and slow clients, real sensor calibration/limits, isolated hardware startup, drivers/electrical levels, all feature behavior and integrated schedule replay across restart/network/DST scenarios. Measure cache stalls before physical motor enablement; a worker task alone is not a timing guarantee. Keep all gates false and loads disconnected until separately authorized bring-up.
+
+Historical results below retain their original scope; Round 6 behavior is detailed in [time](time-synchronization.md), [scheduling](scheduling.md) and [persistent configuration](persistent-configuration.md).
+
 ## Round 5 - completed December 15, 2026
 
 **278 native tests, 16 frontend tests and 20 actual Edge browser checks passed, zero failures. Firmware compilation, all 15 GPIO assignments and the three embedded assets passed. No ESP32 upload, radio/network-on-device test or physical operation occurred.** Work began December 14 and completed December 15 in Europe/Berlin. Historical records below retain their original scope.
