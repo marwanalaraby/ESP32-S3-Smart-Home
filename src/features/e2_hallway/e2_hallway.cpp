@@ -5,10 +5,11 @@
 
 #include "e2_config.h"
 #include "gpio_config.h"
+#include "commissioned_profile.h"
 
 namespace e2 {
 bool Hallway::hardwareIoEnabled() const {
-    return e2_config::kHardwareIoEnabled;
+    return e2_config::kHardwareIoEnabled && commissioned::profile().identity() && commissioned::profile().e2Pir && commissioned::profile().e2Leds;
 }
 
 void Hallway::begin(std::uint32_t nowMs) {

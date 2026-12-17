@@ -1,138 +1,61 @@
 # ESP32-S3 Smart Home
 
-University Embedded System Architecture project, Berlin Winter 2026. One ESP32-S3 integrates hallway lighting, remote room lighting and smart curtains. The official `Project.pdf` is the requirements source; see [requirements tracking](docs/requirements.md) for page references, grading and the distinction between university requirements, the reported TA approval and engineering decisions.
+University Embedded System Architecture project, Berlin Winter 2026. A Waveshare ESP32-S3-Nano-M integrates E2 hallway lighting, M2 remote lighting and M6 curtains. [Requirements](docs/requirements.md) retain the official Project.pdf specification and the reported TA condition: **two physically independent HC-SR501 PIR sensors**.
 
-**Status: Round 7A migrates deployment to the received Waveshare ESP32-S3-Nano-M (SKU 26752), with native GPIO numbering, 16 MB flash, 8 MB PSRAM and native USB.** All hardware gates remain disabled. No hardware connection, upload or electrical test occurred. See [migration](docs/nano-board-migration.md), [inventory](docs/hardware-inventory.md), [power](docs/power-distribution.md), [missing components](docs/missing-components.md), [commissioning plan](docs/hardware-commissioning.md) and [validation](docs/validation.md).
+**Current stage: S2B production firmware implemented; physical activation disabled.** Real relay GPIO, WS2812B encoding/RMT and ULN2003 phase backends compile against the pinned target. Native tests exercise the actual production sequencers through transport spies. Electrical qualification, execution on the device and mechanical commissioning remain unverified. No connection, port probing, upload, sensor sampling or actuator operation occurred.
 
-## Selected features
+## Selected architecture
 
-| Feature | Planned hardware and behavior |
+| Subsystem | Current design and boundary |
 | --- | --- |
-| E2 - motion-activated hallway light | Dedicated HC-SR501 PIR; white LED lighting; configurable motion timeout |
-| M2 - remote lighting control | A second HC-SR501 PIR, KY-018 LDR, two-channel relay and 15-pixel WS2812B strip; web control, automatic/manual modes and schedules |
-| M6 - curtains / blinds | GY-302 BH1750, 28BYJ-48 5 V stepper, ULN2003 and two mechanical limit switches; light, time and dashboard control |
+| Controller | Nano-M SKU 26752; 16 MB QIO flash at 80 MHz, 8 MB octal PSRAM; native USB and native GPIO numbering. Actual unit remains unmeasured. |
+| E2 | Dedicated PIR on GPIO4/A3; GPIO5/D2 controls five white LEDs through an IRLML2502 MOSFET candidate and individual 330-ohm resistors; local warm-up, retrigger and configurable timeout. |
+| M2 | Independent PIR on GPIO6/D3; KY-018 on ADC1 GPIO1/A0; Manual/Automatic modes, RGB scenes, brightness and schedules. |
+| Relay | Proposed Seeed Grove 103020132 with SN74LVC2T45DCUR translation; GPIO21/47 HIGH requests activation, LOW requests deactivation. Replacement parts are not claimed purchased or instructor-approved. |
+| RGB | 15 pixels; GPIO7/D4 RMT data and GPIO38/D11 NPN-isolated HCT125N OE. Only the identified WS2812B-V6 V1.5 timing profile is implemented. Unknown strip identity and unresolved HCT power sequencing deny activation. |
+| M6 | BH1750 acquisition through an exclusive Wire worker; NC limits on GPIO13/14; ULN2003 outputs on GPIO8/9/10/17; common movement permission, qualified profiles, STOP/fault release and no boot homing. |
+| Shared | Authenticated local Wi-Fi/HTTP dashboard, SNTP, Europe/Berlin weekly schedules, durable occurrence claims and CRC journal. The application loop owns feature state. |
 
-**TA condition reported by the team: E2 and M2 must use two physically separate PIR sensors.** They will have distinct wiring, GPIOs and module state. This condition must survive integration.
+The [GPIO map](docs/gpio-map.md) validates 16 unique signals. [Production contracts](docs/production-drivers.md), [architecture](docs/architecture.md) and [commissioning](docs/hardware-commissioning.md) distinguish implemented code, compiled code, enabled configuration, qualification and measured physical feedback. Without feedback, relay contact, pixel and motor state remain Unknown.
 
-Controller: received Waveshare ESP32-S3-Nano-M, as identified by the user. Manufacturer specifications and schematic support 16 MB QIO flash and 8 MB octal PSRAM; actual capacities remain unmeasured. The former DevKit-N8R8 assumption is superseded.
+## Build and verification
 
-All 15 signals now have a [provisional GPIO allocation](docs/gpio-map.md), with source/document consistency checks. E2 uses GPIO4/5 and M2's separate PIR uses GPIO6. The [electrical review](docs/electrical-safety.md) records component compatibility, conditional current estimates and hardware blockers; this is not a physically verified wiring plan.
-
-M2 now supports validated manual relay/strip requests, RGB/brightness, automatic motion-plus-darkness control, LDR hysteresis, sensor freshness and mode-aware schedule requests. Requested/computed states are separate from physical feedback. Actual relay and WS2812B drivers remain deferred; no output library, GPIO initialization or data transmission was added for them. The identified RBS16464 vendor calls it a 3 V module; its electrical interface is still unverified.
-
-M6 supports Manual Open/Close/Stop, automatic light hysteresis/dwell/cooldown, trusted-time schedule requests, explicit bounded homing, raw endpoint inhibition before debounce, latched faults and explicit recovery. It starts with unknown position. BH1750 acquisition is a testable timed action protocol; physical I2C and limit reads remain disabled. Motor GPIO operation is absent and compile-time inhibited, direction is unverified and homing direction unconfigured. Logical step counts never imply physical position.
-
-## Development environment
-
-Verified on Windows: Git 2.54.0.windows.1, Python 3.12.10, VS Code 1.148.0, PlatformIO IDE 3.3.4 and PlatformIO Core 6.2.0. No working tools were reinstalled. PlatformIO installs the pinned ESP32 platform and required packages on first build.
-
-| Setting | Value |
-| --- | --- |
-| Environment | `waveshare_nano_m` |
-| Platform | Official `espressif32 @ 6.13.0`, pinned for reproducibility |
-| Framework | Arduino-ESP32 2.0.17, based on ESP-IDF 4.4.7 |
-| Base board | Project `waveshare_esp32_s3_nano` manifest and minimal variant |
-| Memory | QIO flash, 80 MHz, 16 MB; `qio_opi` SDK and `BOARD_HAS_PSRAM` for octal PSRAM |
-| Partitions | Framework `default_16MB.csv`; app size is smaller than total flash |
-| Monitor / upload | 115200 baud; native USB Serial/JTAG CDC; `esptool`; COM port deferred |
-
-The official 6.13.0 platform is deliberately pinned as a known Arduino 2.0.17 combination, rather than following an unbounded latest version. Newer platform releases exist; upgrades should be reviewed and rebuilt separately. See [release notes](https://github.com/platformio/platform-espressif32/releases/tag/v6.13.0).
-
-## Build
-
-Open this folder in VS Code with PlatformIO IDE, or run these commands from the repository root in PowerShell:
+Existing development tools: Git, Python 3.12.10, VS Code and PlatformIO Core 6.2.0. Dependencies remain pinned: espressif32 6.13.0, Arduino-ESP32 2.0.17 / ESP-IDF 4.4.7 and ArduinoJson 6.21.5. No new firmware library dependency or framework upgrade.
 
 ```powershell
-python -m platformio --version
 python -m platformio run -e waveshare_nano_m
-```
-
-`pio` is absent from this computer's PATH, so `python -m platformio` is the verified command. On another computer with PlatformIO Core on PATH, `pio run -e waveshare_nano_m` is equivalent. The first build requires internet access for managed tool packages; the board does not need to be attached. Binaries are generated in ignored `.pio/build/waveshare_n8r8/`.
-
-No upload is authorized in Round 7A. The separate commissioning plan requires an observed native USB port, circuit review and future authorization. Do not select the legacy carrier or assume a CH343 device on the Nano. Boot output remains unobserved.
-
-## Host verification and configuration
-
-```powershell
-python tools/run_host_tests.py
-python tools/check_gpio_map.py
-python tools/check_board_config.py
-```
-
-The host runner compiles actual E2, M2 and M6 production components with an existing MSVC, GNU or Clang compiler, including inhibited output boundaries and multi-feature independence checks. Feature regression subset: E2 22, M2 45, M6 inputs 34, motor 24, BH1750 protocol 10 and FSM/integration 47; 182 cases, zero failures, within the full 477-case suite. This computer's MSVC 19.51.36263 is discovered automatically; activation affects child processes only. No Arduino simulation or Wi-Fi connection is required. Round 6 service serialization/API tests use the already pinned ArduinoJson dependency; install packages with the command below if absent. Generated files stay under ignored `.pio/host-tests/<suite>/`. Optional `--suite e2`, `--suite m2` or `--suite m6` selects a feature; default runs every suite.
-
-`include/e2_config.h` defaults to 10 seconds inactivity, 60 seconds ignored PIR warm-up and `kHardwareIoEnabled=false`. The timeout is refreshed on every HIGH after warm-up, so sustained/repeated motion stays lit. LOW expires relative to the last HIGH using rollover-safe timing. The defaults are engineering choices, not university-specified numeric values. Do not enable GPIO I/O until the provisional pinout, actual PIR signal and one-LED resistor circuit have been reviewed. Disabled status is not a physical sensor reading.
-
-M2's `defaultConfig()` uses 10 seconds inactivity, 60 seconds PIR warm-up, 100 ms polling and 1 second freshness. Candidate LDR center 1800 / margin 200 and DarkWhenHigher polarity are **uncalibrated**, with calibration confirmation false. Automatic output requires valid sensors and confirmed calibration. `include/m2_hardware_config.h` disables sensor reads and both output backends; enabling a deferred output backend fails a compile-time guard. See [M2 policies/API](docs/m2-implementation.md) before changing settings.
-
-M6's engineering defaults include 30 s motion / 15 s homing deadlines, 250 ms reversal settling, 2 s light stability, 5 s cooldown, 100/500 lux hysteresis and a 4,096-phase logical cap at 3 ms intervals. Limit wiring and motor direction are unverified, homing direction unconfigured and driver unavailable. Fresh credible endpoint evidence is mandatory for automatic/scheduled starts. See [M6 policies/API](docs/m6-implementation.md), including its controller-local sequence ledger and hardware commissioning prerequisites. Round 6 adds durable occurrence claims before schedule delivery; see [scheduling](docs/scheduling.md).
-
-## Repository layout
-
-```text
-platformio.ini                 Pinned target, memory and serial configuration
-include/app_config.h           Project identity and diagnostic constants
-include/gpio_config.h          Provisional allocation and conflict assertions
-include/e2_config.h            E2 timing defaults and disabled hardware gate
-include/m2_hardware_config.h   M2 sensor/output inhibition and backend guards
-include/m6_hardware_config.h   M6 acquisition gates and motor activation guard
-src/main.cpp                   Diagnostics, E2/M2/M6 lifecycles and bounded heartbeat
-src/features/e2_hallway/        Pure E2 logic and Arduino I/O adapter
-src/features/m2_lighting/       M2 core, sensor adapter and inhibited outputs
-src/features/m6_curtains/       M6 core, input/protocol logic, planner and inhibited output
-docs/requirements.md           Source requirements, status and grading
-docs/architecture.md           Boundaries, integration and control decisions
-docs/hardware-and-board.md     Board assumptions and electrical prerequisites
-docs/validation.md             Actual native/build/browser evidence and deferred device tests
-src/services/                  Trusted time, scheduling, configuration journal and owner coordinator
-src/network/                   Wi-Fi/HTTP owner, auth policy, command broker and status encoder
-web/                           Editable local dashboard HTML, CSS and JavaScript
-include/secrets.example.h      Empty credential template (real secrets.h is ignored)
-docs/github.md                 Shared private repository and team workflow
-docs/gpio-map.md               All 15 provisional signals and E2 wiring reference
-docs/electrical-safety.md      Electrical review and unresolved hardware blockers
-docs/e2-testing.md             Timing policy and actual host-test results
-docs/m2-implementation.md      M2 API, modes, calibration and schedule policy
-docs/m6-implementation.md      M6 FSM, homing, inputs, motor and recovery policies
-tests/test_e2_logic.cpp        Hardware-independent behavioral tests
-tests/test_m2_logic.cpp        M2 production logic/output and independence tests
-tests/test_m6_*.cpp            Input, motor, BH1750 protocol and FSM/integration suites
-tools/                        Native test runner and GPIO consistency checker
-```
-
-E2, M2 and M6 have independent implemented cores and adapters. The existing feature cores remain intact. M6 uses bundled Wire; networking uses bundled WiFi/ESP-IDF HTTPD plus pinned ArduinoJson 6.21.5 for bounded JSON parsing/serialization.
-
-## Local dashboard setup
-
-The tracked `include/secrets.example.h` has empty fields. Copy it to ignored `include/secrets.h` without overwriting an existing file, then locally supply your WPA2-compatible SSID/password and a random 32..64 character URL-safe API token. Never commit that copy or share a credential-bearing firmware image. Without valid configuration no radio, AP or HTTP listener starts.
-
-After a separately authorized device bring-up, use its numeric station IP at `http://<device-ip>/` and enter the token in Connect. The page retains it only in memory. All APIs require authentication; commands additionally require the current session. Plain HTTP is intended for a trusted isolated LAN, without TLS/WAN exposure. All actuator gates stay disabled.
-
-Editable HTML/CSS/JavaScript is under `web/`; the pre-build hook embeds gzip assets into the application without a filesystem upload or CDN. Verify with:
-
-```powershell
-python -m platformio pkg install -e waveshare_nano_m
+python -m platformio run -e waveshare_nano_diagnostics
+python -m platformio run -e waveshare_n8r8
+python -m platformio run -e waveshare_driver_compile
 python tools/run_host_tests.py
 node --test tests/frontend.test.mjs
-python -m platformio run -e waveshare_nano_m
-python tools/check_web_assets.py
 python tools/check_gpio_map.py
 python tools/check_board_config.py
+python tools/check_web_assets.py
+python tools/check_production_drivers.py
+python tools/check_production_drivers.py --environment waveshare_nano_m
 ```
 
-The native runner covers all original 278 feature/network cases plus 199 Round 6 time, journal, scheduling, API/queue, owner-integration and serialization cases: total 477. The original C++ test files remain unchanged. Browser verification uses optional development-only Playwright Core plus existing Edge/Chrome; see `node tools/test_dashboard_browser.mjs --help`. Its synthetic API and screenshots do not prove an ESP32 connection. Full setup and resource/failure limits are in the four linked network/dashboard documents.
+The legacy environment is compilation-only. The driver compile target retains actual SDK transport methods for ELF inspection; its setup/loop never invoke the retained probe. Do not upload these images during software verification. Generated files stay ignored under `.pio/`.
 
-## Credentials and collaboration
+[Validation](docs/validation.md) records 964 native tests, 25 frontend tests, 34 browser checks and four successful builds. Native tests use an existing MSVC/GNU/Clang compiler and explicitly synthetic qualification with fakes. Browser checks use development-only Playwright Core and existing Edge/Chrome:
 
-Use the one shared team repository described in [GitHub setup](docs/github.md). Commit small reviewed changes; pull teammates' changes before integrating. Keep the repository private unless the team explicitly authorizes a visibility change. Add teammates after their GitHub usernames are known.
+```powershell
+node tools/test_dashboard_browser.mjs --playwright <installed-playwright-core-index.mjs> --out <review-output-directory>
+```
 
-Never place real Wi-Fi credentials, access tokens or passwords in tracked source, documentation, build flags or command lines. Future secrets belong in ignored `include/secrets.h`, an ignored local configuration, or reviewed provisioning. `.gitignore` is a safeguard; inspect staged changes before every commit. Networking requires ignored local configuration; the default build remains fail-closed without it. See the setup below.
+Tool discovery honors `PLATFORMIO_CORE_DIR` and `PLATFORMIO_PACKAGES_DIR`. No installed PlatformIO directory was moved or deleted.
 
-## Next phases
+## Credentials and safety defaults
 
-1. Confirm board/module markings, power distribution, logic voltages, provisional GPIO allocation and inactive relay states. Identify the exact relay supply/input circuit and acquire missing bypass/bias components. Validate the board alone with all loads disconnected under a separately reviewed test.
-2. Bench-test the implemented E2 using its own PIR and one LED/resistor after approving I/O enablement; characterize the independent M2 PIR/LDR and M6 BH1750/limit inputs.
-3. Implement reviewed M2 electrical backends and the M6 electrical motor driver under approved hardware procedures. Integrate and device-test the implemented Wi-Fi/dashboard, measure the implemented SNTP, scheduling and NVS behavior on device; preserve mode/precedence, STOP, freshness and replay policies.
-4. Integrate and record real tests. Produce the Fritzing/KiCad wiring diagram, 5-10 page final report and live demo evidence.
+Copy the empty `include/secrets.example.h` to ignored `include/secrets.h` only if no local copy exists. Supply credentials locally; never commit/export that file or credential-bearing binaries. Without valid configuration, network services do not start. HTTP is intended for a trusted isolated LAN; see [security](docs/security.md).
 
-The PDF sets submission for **December 17, 2026** and evaluation for **December 18, 2026**. Optional bonus work is outside Rounds 1-6. Compilation and host tests do not complete the assessed physical features.
+All seven hardware gates remain false. The immutable `commissioned::profile()` has unknown identities, record 0 and no measured calibration. Dashboard requests and persisted user preferences cannot create qualification or restore movement permission. Compile-time contracts additionally reject activation without the actual Nano target and a reviewed record. No activation or homing bypass endpoint exists.
+
+The received nominal 3 V BESTEP module remains an unsupported conditional alternative. Do not substitute it for Branch B, feed it 5 V or assume the Nano regulator can power it. Keep loads low-voltage DC. PC USB and external supply positives must remain separate; HCT signal back-power remains unresolved. [Power](docs/power-distribution.md) and [inventory](docs/hardware-inventory.md) describe proposals rather than measured acceptance.
+
+## Layout and next stages
+
+`src/features/` contains E2/M2/M6 controllers; `src/hardware/` contains transports, sequencers, profiles and resource handoff; `src/services/` owns time, scheduling and journal; `src/network/` owns bounded HTTP queues/snapshots; `web/`, `tests/` and `tools/` contain dashboard sources and verification.
+
+User-reported milestone: immediate source, a 5-10 page final report and native KiCad diagram; physical evaluation January 1-10, 2027. Permission to amend already submitted source remains unconfirmed. S2B changes the working/private repository, not a submitted university artifact. Next stages: independent review, electrical/BOM closure, KiCad, final report, consistency review and explicitly authorized submission.

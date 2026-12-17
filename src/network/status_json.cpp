@@ -35,6 +35,8 @@ std::size_t StatusEncoder::encode(const Snapshot& s, char* output, std::size_t c
     system["free_heap"] = s.freeHeap; system["free_psram"] = s.freePsram;
     // Readiness requires physical commissioning, not merely enabling flags.
     system["hardware_ready"] = false;
+    system["resource_arbiter"]=s.resourceState?s.resourceState:"not_attached";
+    system["commissioning_schema"]=1;system["physical_qualification_available"]=false;
     JsonObject network = doc.createNestedObject("network");
     network["state"] = s.networkState; network["connected"] = s.connected;
     if (s.connected) network["ip"] = s.ip; else network["ip"] = nullptr;
@@ -72,6 +74,18 @@ std::size_t StatusEncoder::encode(const Snapshot& s, char* output, std::size_t c
     p["feedback_available"] = s.lightingOutput.physicalFeedbackAvailable;
     p["hardware_enabled"] = s.lightingOutput.relayHardwareEnabled || s.lightingOutput.stripHardwareEnabled;
 
+    p["relay_driver_implemented"]=s.lightingOutput.relayDriverImplemented;
+    p["strip_driver_implemented"]=s.lightingOutput.stripDriverImplemented;
+    p["relay_driver_compiled"]=s.lightingOutput.relayDriverCompiled;
+    p["strip_driver_compiled"]=s.lightingOutput.stripDriverCompiled;
+    p["qualified"]=s.lightingOutput.qualified;
+    p["relay_transport"]=hardware::stateName(s.lightingOutput.relayTransport);
+    p["strip_transport"]=hardware::stateName(s.lightingOutput.stripTransport);
+    if(s.lightingOutput.relayWriteAttempted){p["last_gpio1"]=s.lightingOutput.relay1LastWritten;p["last_gpio2"]=s.lightingOutput.relay2LastWritten;}
+    else {p["last_gpio1"]=nullptr;p["last_gpio2"]=nullptr;}
+    p["relay_transport_success"]=s.lightingOutput.relayTransport==hardware::DriverState::Ready && s.lightingOutput.relayWriteAttempted;
+    p["strip_transmission_attempted"]=s.lightingOutput.stripWriteAttempted;
+    p["transmission_attempted"]=s.lightingOutput.outputTransmissionAttempted;
     JsonObject c = doc.createNestedObject("m6");
     const auto& v = s.curtains;
     c["initialized"] = v.initialized; c["mode"] = v.mode == m6::Mode::Manual ? "manual" : "automatic";
@@ -103,6 +117,9 @@ std::size_t StatusEncoder::encode(const Snapshot& s, char* output, std::size_t c
     physicalMotor["state"] = "unknown";
     physicalMotor["hardware_enabled"] = s.motorOutput.hardwareEnabled;
     physicalMotor["driver_implemented"] = s.motorOutput.driverImplemented;
+    physicalMotor["driver_compiled"]=s.motorOutput.driverCompiled;
+    physicalMotor["qualified"]=s.motorOutput.qualified;
+    physicalMotor["transport"]=hardware::stateName(s.motorOutput.transportState);
     physicalMotor["transmission_attempted"] = s.motorOutput.transmissionAttempted;
     JsonArray results = doc.createNestedArray("results");
     for (std::size_t i = 0; i < s.outcomeCount; ++i) {

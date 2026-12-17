@@ -127,16 +127,22 @@ void StepPlanner::update(std::uint32_t nowMs, const MotorRequest& request) {
     ++status_.logicalSteps;
 }
 
-InhibitedMotor::InhibitedMotor() {
-    begin();
-}
 
-void InhibitedMotor::begin() {
-    status_ = {m6_hardware_config::kMotorHardwareEnabled, false, false, false, 0};
+MotorOutputs::MotorOutputs(){begin();}
+void MotorOutputs::attach(hardware::GpioTransport* io,hardware::ResourceArbiter* a,hardware::Board b,const hardware::Qualification& q){io_=io;arbiter_=a;board_=b;qualification_=&q;}
+void MotorOutputs::begin(){
+    status_={};status_.driverImplemented=true;status_.driverCompiled=true;
+    driver_.begin(io_,m6_hardware_config::kMotorHardwareEnabled,board_,*qualification_);
+    status_.hardwareEnabled=m6_hardware_config::kMotorHardwareEnabled && driver_.state()==hardware::DriverState::Ready;
+    status_.qualified=qualification_->motorReady();status_.transportState=driver_.state();
 }
-
-void InhibitedMotor::apply(const StepStatus& request) {
-    status_.lastLogicalMask = request.mask;
-    // No GPIO initialization, coil write, electrical-driver call or feedback.
+void MotorOutputs::apply(const StepStatus& request,std::uint32_t now){
+    status_.lastLogicalMask=request.mask;
+    if(qualification_->revoked)driver_.revoke();
+    hardware::MotorCommand c;c.mask=request.mask;c.stepDue=request.stepDue;c.logicalSteps=request.logicalSteps;
+    c.stop=request.direction==Direction::Stopped || request.mask==0;
+    c.fault=request.invalidRequest || request.budgetExhausted;c.opening=request.direction==Direction::Opening;
+    driver_.apply(c,arbiter_,now);
+    status_.transmissionAttempted=driver_.attempted();status_.transportState=driver_.state();
 }
-}  // namespace m6
+} // namespace m6

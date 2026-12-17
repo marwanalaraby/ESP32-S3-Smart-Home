@@ -1,3 +1,10 @@
+## S2B resource-aware delivery
+
+Durable occurrence claims remain mandatory. After terminal storage acknowledgment releases the lease, delivery revalidates age, trusted clock, configuration revision, mode, faults, STOP, sensors and common M6 movement permission. Busy, expired and superseded occurrences remain consumed and are not replayed. Startup/current-minute skip behavior, Berlin DST and weekly recurrence remain unchanged.
+
+## Retained design details / historical round evidence
+
+
 # Scheduling - Round 6
 
 The hardware-independent engine in `src/services/scheduling/` discovers events. `ServiceCore` claims them durably, then submits them through existing M2/M6 interfaces from the Arduino loop. It has no motor, relay, GPIO or sensor implementation. All physical gates remain disabled.

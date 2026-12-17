@@ -1,3 +1,17 @@
+# Current requirements status - S2B
+
+Project.pdf remains the university authority. Pages 1-2 specify the ESP32-S3 platform, teams of 4-5, one easy and two medium features, distinct main sensors and one shared Git repository. Page 3 describes E2 motion-triggered lighting with configurable timeout. Page 4 describes M2 PIR/LDR, relay/RGB, dashboard, modes and schedules, and M6 BH1750, limits, stepper, light/time/dashboard control. Page 9 requires commented source/README, native Fritzing or KiCad wiring, a 5-10 page report, a working prototype and live questions. The TA additionally requires two physically separate PIR sensors for E2 and M2.
+
+Current software implements the three controllers, networking/dashboard, trusted time, scheduling, persistence and real relay/RGB/motor backends. S2B adds the 16-signal map, resource leases and asynchronous Wire/RMT workers. All hardware gates remain false and commissioning defaults deny activation. Software verification does not establish physical feature acceptance. See [production contracts](production-drivers.md), [architecture](architecture.md) and [validation](validation.md).
+
+Branch B relay translation, isolated RGB OE on GPIO38 and five-LED E2 are engineering selections authorized for software development. They are not claims of purchase, electrical qualification or instructor acceptance of component changes. The user reports physical evaluation January 1-10, 2027 and immediate source/report/KiCad deliverables. Permission to amend a submitted source artifact remains unconfirmed. Final report, diagram and submission packaging remain later stages.
+
+Evaluation weights remain: E2 15%, M2 20%, M6 20%, integration/UI 15%, source 10%, documentation/wiring 10%, demo/teamwork 10%. No marks are awarded or predicted here.
+
+## Historical requirement matrix and round records
+
+The retained material below records earlier rounds. Historical implementation statuses, counts and pin maps are superseded by this current section; official requirements and PDF page references remain traceable.
+
 # Requirements and verification register
 
 ## Round 7A actual hardware and traceability

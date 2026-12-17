@@ -5,14 +5,17 @@
 
 #include "gpio_config.h"
 #include "m2_hardware_config.h"
+#include "commissioned_profile.h"
+#include "../../hardware/esp_transports.h"
 
 namespace m2 {
 bool Lighting::sensorReadingsEnabled() const {
-    return m2_hardware_config::kSensorReadingsEnabled;
+    return m2_hardware_config::kSensorReadingsEnabled && commissioned::profile().identity() && commissioned::profile().m2Sensors;
 }
 
 void Lighting::begin(std::uint32_t nowMs) {
-    outputs_.begin();
+    outputs_.attach(&hardware::productionGpio(),&hardware::productionRmt(),arbiter_,hardware::compiledBoard(),commissioned::profile());
+    outputs_.begin(nowMs);
     logic_.begin(nowMs, defaultConfig());
     lastPollMs_ = nowMs;
     lastReportedSummary_ = -1;
@@ -23,7 +26,7 @@ void Lighting::begin(std::uint32_t nowMs) {
         analogReadResolution(12);
         analogSetPinAttenuation(board_pins::kM2Ldr, ADC_11db);
     }
-    // Output backends deliberately leave relay/data pins and buffer OE untouched.
+    // Default-denied profiles/gates leave relay/data/OE pins untouched.
 }
 
 void Lighting::update(std::uint32_t nowMs) {
@@ -41,7 +44,7 @@ void Lighting::update(std::uint32_t nowMs) {
         logic_.ingestSensors(nowMs, frame);
     }
     logic_.tick(nowMs);
-    outputs_.apply(logic_.status().computed);
+    outputs_.apply(logic_.status().computed,nowMs);
     reportStatus();
 }
 

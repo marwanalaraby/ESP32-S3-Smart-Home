@@ -35,8 +35,11 @@ const char* loadName(services::LoadResult r) {
 namespace services {
 Services* Services::active_=nullptr;
 bool Services::begin() {
-    if (!core_.begin()) return false;
-    mutex_=xSemaphoreCreateMutex(); jobs_=xQueueCreate(1,sizeof(SaveJob));
+    if (beginAttempted_) return false;
+    beginAttempted_=true;
+    if (!core_.begin() || !arbiter_ || arbiter_->state()!=hardware::Resource::Boot || !arbiter_->lease().epoch) return false;
+    bootLease_=arbiter_->lease();
+    mutex_=xSemaphoreCreateMutex(); jobs_=xQueueCreate(1,sizeof(StorageJob));
     replies_=xQueueCreate(1,sizeof(IoReply)); sync_=xQueueCreate(1,sizeof(SyncSample));
     if (!mutex_ || !jobs_ || !replies_ || !sync_) {
         core_.loaded(defaultConfiguration(),LoadResult::ReadFailed); return false;
@@ -62,12 +65,13 @@ void Services::synchronized(::timeval* value) {
 void Services::workerEntry(void* context) { static_cast<Services*>(context)->worker(); }
 void Services::worker() {
     NvsStore store;
-    IoReply reply={}; reply.boot=true;
+    IoReply reply={}; reply.boot=true;reply.lease=bootLease_;
     reply.load=store.begin()?journal_.load(store,reply.configuration):LoadResult::ReadFailed;
     reply.success=reply.load==LoadResult::Loaded || reply.load==LoadResult::Empty;
     xQueueOverwrite(replies_,&reply);
     SyncRetry retry;
-    SaveJob job={};
+    StorageJob work={};
+    std::uint32_t lastLease=0;
     for (;;) {
         const auto now=static_cast<std::uint64_t>(esp_timer_get_time())/1000U;
         const auto epoch=epoch_.load(); const bool connected=linkUp_.load();
@@ -86,10 +90,15 @@ void Services::worker() {
             sntpEpoch_.store(epoch);
             esp_sntp_init();
         }
-        if (xQueueReceive(jobs_,&job,0)==pdTRUE) {
-            reply={}; reply.boot=false; reply.token=job.token;
-            reply.success=journal_.save(store,job.configuration);
-            xQueueOverwrite(replies_,&reply);
+        if (xQueueReceive(jobs_,&work,0)==pdTRUE) {
+            reply={};reply.boot=false;reply.token=work.save.token;reply.lease=work.lease;
+            // Only immutable owner grants enter this queue. Never grant from worker.
+            if(work.lease.kind==hardware::Resource::Flash && work.lease.epoch==bootLease_.epoch && work.lease.token>lastLease) {
+                lastLease=work.lease.token;
+                reply.success=journal_.save(store,work.save.configuration);
+            }
+            // journal.save includes commit and readback. Its return is terminal.
+            xQueueSend(replies_,&reply,portMAX_DELAY);
         }
         vTaskDelay(pdMS_TO_TICKS(20));
     }
@@ -111,8 +120,15 @@ void Services::update(std::uint32_t nowMs,std::uint64_t monotonicMs,bool motorAc
     if (!started_) return;
     IoReply reply={};
     if (xQueueReceive(replies_,&reply,0)==pdTRUE) {
-        if (reply.boot) { core_.loaded(reply.configuration,reply.load); Serial.printf("[storage] %s\n",loadName(reply.load)); }
-        else core_.saved(reply.token,reply.success,monotonicMs);
+        if (reply.boot) {
+            // Boot provenance is captured before task creation; workers cannot grant it.
+            if (!bootAcknowledged_ && reply.lease==bootLease_) {
+                bootAcknowledged_=true;
+                if(arbiter_->bootComplete(reply.lease.epoch,true)) core_.loaded(reply.configuration,reply.load);
+                else core_.loaded(defaultConfiguration(),LoadResult::ReadFailed);
+                Serial.printf("[storage] %s\n",loadName(reply.load));
+            }
+        } else if(handoff_.acknowledge(reply.token,reply.lease,true)) core_.saved(reply.token,reply.success,monotonicMs);
     }
     SyncSample sample={};
     if (xQueueReceive(sync_,&sample,0)==pdTRUE) core_.synchronize(sample.monotonicMs,sample.utc,sample.epoch,sample.fractionalMs);
@@ -127,9 +143,17 @@ void Services::update(std::uint32_t nowMs,std::uint64_t monotonicMs,bool motorAc
         else core_.request(request.mutation,request.id,request.epoch,monotonicMs);
     }
     core_.poll(monotonicMs);
-    if (!motorActive) {
-        SaveJob job={};
-        if (core_.takeSave(job,monotonicMs) && xQueueSend(jobs_,&job,0)!=pdTRUE) core_.retrySave();
+    if(arbiter_->state()==hardware::Resource::Quarantined && handoff_.active())
+        core_.saved(handoff_.job(),false,monotonicMs);
+    if (!motorActive && arbiter_->state()==hardware::Resource::Idle) {
+        StorageJob work={};
+        if(core_.takeSave(work.save,monotonicMs)) {
+            if(!handoff_.reserve(*arbiter_,work.save.token,nowMs))core_.retrySave();
+            else {
+                work.lease=handoff_.lease();
+                if(xQueueSend(jobs_,&work,0)!=pdTRUE){handoff_.enqueueFailed();core_.retrySave();}
+            }
+        }
     }
 }
 std::size_t Services::copyStatus(char* out,std::size_t capacity,std::uint32_t nowMs,std::uint32_t epoch) {

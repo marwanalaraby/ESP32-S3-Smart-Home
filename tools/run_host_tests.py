@@ -174,6 +174,11 @@ def print_version(compiler):
 
 def run_suite(compiler, name, sources, includes, output):
     print("\n=== " + name.upper() + " host tests ===", flush=True)
+    shared = root_shared = Path(__file__).resolve().parents[1] / "src" / "hardware"
+    if any(p.name in ("m2_outputs.cpp", "m6_motor.cpp") for p in sources):
+        sources = list(sources) + [shared / "output_drivers.cpp"]
+    if any(p.name=="m6_curtains.cpp" for p in sources):
+        sources += [root_shared / "async_bh1750.cpp", Path(__file__).resolve().parents[1] / "tests/adapter_stubs/production_transports.cpp"]
     for source in sources:
         if not source.is_file():
             print("Host test source is missing: " + str(source), file=sys.stderr)
@@ -228,7 +233,7 @@ def main():
                         help="Environment containing the already pinned ArduinoJson dependency")
     parser.add_argument(
         "--suite", choices=("e2", "m2", "m6", "m6_inputs", "m6_motor",
-                            "m6_bh1750", "m6_logic", "net_policy", "network_commands", "network_status", "civil_time", "configuration", "scheduler", "service_api", "service_core", "service_json", "nano_pins", "hardware_adapters", "all"), default="all",
+                            "m6_bh1750", "m6_logic", "net_policy", "network_commands", "network_status", "civil_time", "configuration", "scheduler", "service_api", "service_core", "service_json", "nano_pins", "hardware_adapters", "production_drivers", "async_i2c", "safety_resources", "all"), default="all",
         help="Select a suite or all M6 suites; default runs every suite even if one fails",
     )
     arguments = parser.parse_args()
@@ -325,6 +330,12 @@ def main():
         m6_feature / "m6_curtains.cpp", m6_feature / "m6_inputs.cpp", m6_feature / "m6_bh1750.cpp",
         m6_feature / "m6_logic.cpp", m6_feature / "m6_motor.cpp", root / "tests" / "test_hardware_adapters.cpp"],
         [root / "tests" / "adapter_stubs", root / "include"]))
+    hardware = root / "src" / "hardware"
+    suites += [
+        ("production_drivers", [hardware / "output_drivers.cpp",root / "tests/test_production_drivers.cpp"],[root / "include"]),
+        ("async_i2c", [hardware / "async_bh1750.cpp",m6_feature / "m6_bh1750.cpp",m6_feature / "m6_inputs.cpp",m6_feature / "m6_logic.cpp",root / "tests/test_async_i2c.cpp"],[root / "include"]),
+        ("safety_resources", [m6_feature / "m6_logic.cpp",root / "tests/test_safety_resources.cpp"],[root / "include"]),
+    ]
     if arguments.suite in ("all", "configuration", "network_commands", "network_status", "service_api", "service_core", "service_json") and not (json_include / "ArduinoJson.h").is_file():
         print("Install the pinned JSON dependency first: python -m platformio pkg install -e " + arguments.environment, file=sys.stderr)
         return 2

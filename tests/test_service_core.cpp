@@ -1,3 +1,5 @@
+#include "../src/hardware/storage_handoff.h"
+#include "test_movement_permission.h"
 #include "service_core.h"
 #include "../src/features/e2_hallway/e2_logic.h"
 #include <cstdio>
@@ -84,7 +86,7 @@ int main() {
     controllers(); batch.loaded(configured,LoadResult::Loaded); batch.apply(0,0,hallway,lighting,curtains);
     auto model=m6::defaultConfig(); model.directionVerified=true;
     curtains.begin(0,model); curtains.ingestLimits(70000,{true,true,true,false,true,true,m6::Endpoint::Closed});
-    curtains.setDriverAvailable(70000,true); curtains.setMode(70000,m6::Mode::Automatic);
+    curtains.setDriverAvailable(70000,true); curtains.bindMovementPermission(&testMovementPermission()); curtains.setMode(70000,m6::Mode::Automatic);
     lighting.setMode(m2::Mode::Automatic);
     batch.network(true,1); batch.synchronize(70000,utc-1,1); batch.poll(70000); batch.poll(71000);
     check(batch.takeSave(job,71000) && job.configuration.nextEventSequence==3 &&
@@ -115,6 +117,26 @@ int main() {
     corrected.synchronize(1001,utc+120,1); corrected.saved(job.token,true,1002); corrected.apply(1002,1002,hallway,lighting,curtains);
     check(corrected.scheduledCount()==2 && corrected.scheduled(1).result==std::string("expired") &&
         !curtains.status().motor.energize,"clock correction during flash commit invalidates pending delivery generation");
+    { // Actual durable ServiceCore delivery through a contended production arbiter.
+        ServiceCore delivery;delivery.begin();auto planned=defaultConfiguration();std::uint32_t sid=0;
+        Schedule event={0,true,Target::Curtains,ScheduledAction::Open,8,30,127,{},0,0};
+        createSchedule(planned,event,planned.revision,sid);delivery.loaded(planned,LoadResult::Loaded);
+        hardware::ResourceArbiter arbiter;arbiter.begin(1,70000);arbiter.bootComplete(1,true);
+        auto config=m6::defaultConfig();config.directionVerified=true;config.limitFreshnessMs=100000;
+        curtains.begin(70000,config);curtains.bindMovementPermission(&arbiter);curtains.setDriverAvailable(70000,true);
+        curtains.ingestLimits(70000,{true,true,true,false,true,true,m6::Endpoint::Closed});curtains.setMode(70000,m6::Mode::Automatic);
+        delivery.network(true,1);delivery.synchronize(70000,utc-1,1);delivery.poll(70000);delivery.poll(71000);
+        hardware::StorageHandoff handoff;check(delivery.takeSave(job,71000) && handoff.reserve(arbiter,job.token,71000),"durable occurrence claim receives flash lease before worker handoff");
+        handoff.acknowledge(job.token,handoff.lease(),true);delivery.saved(job.token,true,71001);
+        hardware::Lease rgb;arbiter.acquire(hardware::Resource::Rgb,71001,rgb);
+        delivery.apply(71001,71001,hallway,lighting,curtains);
+        check(delivery.scheduledCount()==1 && delivery.scheduled(0).result==std::string("rejected") &&
+              delivery.scheduled(0).reason==std::string("resource_busy") && !curtains.status().motor.energize,
+              "claimed action revalidates resource availability after durable acknowledgment");
+        arbiter.complete(rgb,true);delivery.apply(71002,71002,hallway,lighting,curtains);
+        check(delivery.scheduledCount()==1 && !curtains.status().motor.energize && delivery.configuration().schedules[0].lastClaimDate==20261216,
+              "resource release cannot replay an already consumed durable occurrence");
+    }
     std::printf("Service core results: %u passed, %u failed\n",passed,failed);
     return failed?1:0;
 }

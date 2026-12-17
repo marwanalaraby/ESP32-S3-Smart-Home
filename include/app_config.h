@@ -5,7 +5,7 @@
 
 namespace app_config {
 constexpr char kProjectName[] = "ESP32-S3 Smart Home";
-constexpr char kVersion[] = "0.7.0-round7a";
+constexpr char kVersion[] = "0.7.0-s2b";
 constexpr uint32_t kSerialBaud = 115200;
 constexpr uint32_t kHeartbeatIntervalMs = 5000;
 constexpr uint32_t kExpectedFlashBytes = board_profile::kFlashBytes;

@@ -1,3 +1,4 @@
+#include "test_movement_permission.h"
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -54,7 +55,7 @@ bool reviewedCurtains(Features& features, bool driver = true,
     if (!features.curtains.begin(0, config)) return false;
     features.curtains.ingestLimits(0, {true, true, true,
         endpoint == m6::Endpoint::Open, endpoint == m6::Endpoint::Closed, true, endpoint});
-    features.curtains.setDriverAvailable(0, driver);
+    features.curtains.setDriverAvailable(0, driver); features.curtains.bindMovementPermission(&testMovementPermission());
     return true;
 }
 dashboard::DispatchResult dispatch(Features& features, dashboard::Command request,

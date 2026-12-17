@@ -2,6 +2,7 @@
 #include "service_core.h"
 #include "service_json.h"
 #include "request_queue.h"
+#include "../hardware/storage_handoff.h"
 #include <atomic>
 #include <sys/time.h>
 #include <Arduino.h>
@@ -11,9 +12,11 @@
 
 namespace services {
 struct SyncSample { std::int64_t utc; std::uint64_t monotonicMs; std::uint32_t epoch; unsigned fractionalMs; };
-struct IoReply { bool boot,success; LoadResult load; std::uint32_t token; Configuration configuration; };
+struct StorageJob { SaveJob save; hardware::Lease lease; };
+struct IoReply { hardware::Lease lease; bool boot,success; LoadResult load; std::uint32_t token; Configuration configuration; };
 class Services {
 public:
+    void attachArbiter(hardware::ResourceArbiter* a) { arbiter_=a; }
     bool begin();
     void network(bool up,std::uint32_t epoch);
     void update(std::uint32_t nowMs,std::uint64_t monotonicMs,bool motorActive);
@@ -27,6 +30,10 @@ private:
     static void workerEntry(void*);
     static void synchronized(::timeval*);
     void worker();
+    hardware::ResourceArbiter* arbiter_=nullptr;
+    hardware::StorageHandoff handoff_;
+    hardware::Lease bootLease_;
+    bool beginAttempted_=false,bootAcknowledged_=false;
     ServiceCore core_;
     Journal journal_;  // I/O worker only; fixed workspace stays off task stacks.
     ServiceEncoder encoder_; // Loop-owned, bounded snapshot encoder.

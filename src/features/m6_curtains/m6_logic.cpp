@@ -171,7 +171,7 @@ void CurtainLogic::evaluateSafety(std::uint32_t nowMs) {
         resetDwell();
         return;
     }
-    if (moving() && !status_.driverAvailable) {
+    if (moving() && (!status_.driverAvailable || !permission_ || !permission_->motionHeld())) {
         latchFault(nowMs, Fault::DriverLost);
         return;
     }
@@ -217,6 +217,9 @@ void CurtainLogic::ingestLimits(std::uint32_t nowMs, LimitSnapshot limits) {
     evaluateSafety(nowMs);
 }
 void CurtainLogic::ingestLight(std::uint32_t nowMs, LightSnapshot light) {
+    ingestLight(nowMs,nowMs,light);
+}
+void CurtainLogic::ingestLight(std::uint32_t nowMs,std::uint32_t acquiredAt,LightSnapshot light) {
     if (!status_.initialized) return;
     evaluateSafety(nowMs);
     const bool wasValid = haveLight_ && status_.light.available && status_.light.valid && status_.light.fresh;
@@ -224,7 +227,7 @@ void CurtainLogic::ingestLight(std::uint32_t nowMs, LightSnapshot light) {
     status_.light.valid = light.valid && std::isfinite(light.lux) &&
                          light.lux >= 0 && light.lux <= config_.maxLux;
     haveLight_ = light.fresh;
-    lightAtMs_ = nowMs;
+    lightAtMs_ = acquiredAt;
     if (!wasValid || !status_.light.available || !status_.light.valid || !status_.light.fresh)
         resetDwell();
     evaluateSafety(nowMs);
@@ -265,6 +268,9 @@ Result CurtainLogic::requestMovement(std::uint32_t nowMs, Direction requested, S
         return reject(BlockReason::StopHold);
     if (source != Source::Manual && source != Source::Homing && haveMoved_ && !cooldownComplete_)
         return reject(BlockReason::Cooldown);
+    if (!permission_ || !permission_->acquireMotion(nowMs)) {
+        resetDwell(); return reject(BlockReason::ResourceBusy);
+    }
     status_.stopHold = false;
     status_.position = Endpoint::Unknown;
     status_.state = home ? State::Homing :
@@ -373,6 +379,9 @@ void CurtainLogic::serviceAutomatic(std::uint32_t nowMs) {
         resetDwell();
         status_.blockReason = BlockReason::Cooldown;
         return;
+    }
+    if (!permission_ || !permission_->canStartMotion()) {
+        resetDwell(); status_.blockReason=BlockReason::ResourceBusy; return;
     }
     Direction desired = dwellDirection_;
     if (status_.light.lux >= config_.openBrightLux)

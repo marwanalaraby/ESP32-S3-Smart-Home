@@ -363,8 +363,8 @@ bool invalidLatchCannotReviveAtRollover() {
 }
 
 bool inhibitedBoundaryNeverClaimsPhysicalState() {
-    m6::InhibitedMotor output;
-    CHECK(!output.status().hardwareEnabled && !output.status().driverImplemented);
+    m6::MotorOutputs output;
+    CHECK(!output.status().hardwareEnabled && output.status().driverImplemented);
     CHECK(!output.status().physicalStateKnown && !output.status().transmissionAttempted);
     const m6::StepStatus logical = {12, true, false, false, 6, m6::Direction::Opening};
     output.apply(logical);
@@ -372,17 +372,17 @@ bool inhibitedBoundaryNeverClaimsPhysicalState() {
     CHECK(!output.status().physicalStateKnown && !output.status().transmissionAttempted);
     output.apply({0, false, true, false, 6, m6::Direction::Stopped});
     CHECK(output.status().lastLogicalMask == 0);
-    CHECK(!output.status().hardwareEnabled && !output.status().driverImplemented);
+    CHECK(!output.status().hardwareEnabled && output.status().driverImplemented);
     CHECK(!output.status().physicalStateKnown && !output.status().transmissionAttempted);
     return true;
 }
 
 bool inhibitedBoundaryReinitializesWithoutTransmission() {
-    m6::InhibitedMotor output;
+    m6::MotorOutputs output;
     output.apply({9, true, false, false, 1, m6::Direction::Closing});
     output.begin();
     CHECK(output.status().lastLogicalMask == 0);
-    CHECK(!output.status().hardwareEnabled && !output.status().driverImplemented);
+    CHECK(!output.status().hardwareEnabled && output.status().driverImplemented);
     CHECK(!output.status().physicalStateKnown && !output.status().transmissionAttempted);
     return true;
 }

@@ -17,6 +17,7 @@ constexpr std::uint8_t kM2Ldr = 1;
 constexpr std::uint8_t kM2Relay1 = 21;
 constexpr std::uint8_t kM2Relay2 = 47;
 constexpr std::uint8_t kM2StripData = 7;
+constexpr std::uint8_t kM2StripEnable = 38;
 constexpr std::uint8_t kM6Sda = 11;
 constexpr std::uint8_t kM6Scl = 12;
 constexpr std::uint8_t kM6MotorIn1 = 8;
@@ -27,7 +28,7 @@ constexpr std::uint8_t kM6LimitOpen = 13;
 constexpr std::uint8_t kM6LimitClosed = 14;
 
 constexpr std::uint8_t kAssignedPins[] = {
-    kE2Pir, kE2Led, kM2Pir, kM2Ldr, kM2Relay1, kM2Relay2, kM2StripData,
+    kE2Pir, kE2Led, kM2Pir, kM2Ldr, kM2Relay1, kM2Relay2, kM2StripData, kM2StripEnable,
     kM6Sda, kM6Scl, kM6MotorIn1, kM6MotorIn2, kM6MotorIn3, kM6MotorIn4,
     kM6LimitOpen, kM6LimitClosed
 };
@@ -45,7 +46,7 @@ constexpr bool validAssignments(const std::uint8_t* pins, std::size_t count) {
     return count == 0 || (allowed(pins[0]) && differsFromAll(pins[0], pins + 1, count - 1) &&
                           validAssignments(pins + 1, count - 1));
 }
-static_assert(kAssignmentCount == 15, "All selected feature signals must be allocated");
+static_assert(kAssignmentCount == 16, "All selected feature signals must be allocated");
 static_assert(validAssignments(kAssignedPins, kAssignmentCount),
               "GPIO assignments must be unique and avoid reserved resources");
 static_assert(kE2Pir != kM2Pir, "TA condition: the PIRs need distinct GPIOs and devices");

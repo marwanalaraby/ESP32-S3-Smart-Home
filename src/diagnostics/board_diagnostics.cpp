@@ -15,7 +15,7 @@ namespace {
 std::uint32_t lastLine=0;
 unsigned row=0;
 const char* const names[]={"E2 PIR/A3","E2 LED/D2","M2 PIR/D3","M2 LDR/A0",
-    "M2 relay1/D10","M2 relay2/D12","M2 strip/D4","M6 SDA/A4","M6 SCL/A5",
+    "M2 relay1/D10","M2 relay2/D12","M2 strip/D4","M2 OE/D11","M6 SDA/A4","M6 SCL/A5",
     "M6 IN1/D5","M6 IN2/D6","M6 IN3/D7","M6 IN4/D8","M6 OPEN/A6","M6 CLOSED/A7"};
 }
 void setup() {

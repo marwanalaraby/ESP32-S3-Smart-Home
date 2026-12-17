@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import struct
 import subprocess
+from platformio.package.manager.tool import ToolPackageManager
 from run_host_tests import find_compiler
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -101,7 +102,9 @@ def main():
     assert ('app0',0,16,0x10000,0x640000) in partitions and ('app1',0,17,0x650000,0x640000) in partitions
     assert not any(p[1:3]==(0,0) for p in partitions)
     print('PASS: actual partition binary fits 16MB, preserves NVS and has no factory-recovery application')
-    objdump=Path.home()/'.platformio/packages/toolchain-xtensa-esp32s3/bin/xtensa-esp32s3-elf-objdump'
+    package=ToolPackageManager().get_package('toolchain-xtensa-esp32s3')
+    assert package, 'Install the pinned Nano platform toolchain first'
+    objdump=Path(package.path)/'bin/xtensa-esp32s3-elf-objdump'
     if not objdump.is_file():objdump=objdump.with_suffix('.exe')
     disassembly=subprocess.run([str(objdump),'-d','--disassemble=initArduino',str(folder/'firmware.elf')],
                                capture_output=True,text=True,check=True).stdout

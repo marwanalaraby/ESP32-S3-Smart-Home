@@ -1,3 +1,10 @@
+## S2B extension to the retained Nano migration
+
+The Nano-M memory, native USB and custom variant contracts remain. There are now 16 signals, including GPIO38/D11 for NPN-isolated RGB OE. Real drivers compile, but gates and commissioning defaults deny activation. The legacy environment remains compile-only. Earlier 15-signal or missing-driver statements below are historical Round 7A records.
+
+## Retained design details / historical round evidence
+
+
 # Waveshare Nano-M migration - Round 7A
 
 The delivered board is **Waveshare ESP32-S3-Nano-M, SKU 26752**, as identified by the user's photographs/packaging report. Those photographs are not attached to this round; this is user-supplied identification, not our physical inspection. It supersedes the provisional DevKit-N8R8 carrier. No board connection, flash read, upload or electrical measurement was performed.

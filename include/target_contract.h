@@ -1,4 +1,5 @@
 #pragma once
+#include "hardware_activation_contract.h"
 
 // Included after Arduino.h so these assertions check the actual selected SDK
 // and variant, rather than only duplicating platformio.ini text.

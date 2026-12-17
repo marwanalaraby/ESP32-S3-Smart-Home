@@ -1,6 +1,7 @@
 #pragma once
 
 #include "m6_types.h"
+#include "../../hardware/resource_arbiter.h"
 
 namespace m6 {
 enum class Mode { Manual, Automatic };
@@ -12,7 +13,7 @@ enum class BlockReason { None, Uninitialized, InvalidConfiguration, InvalidComma
     WrongMode, FaultLatched, LimitsUnavailable, LimitsUnsettled, DriverUnavailable,
     DirectionUnverified, HomingDirectionUnconfigured, HomeRequired, RequiresSettling,
     Cooldown, StopHold, LightUnavailable, ClockUnverified, InvalidSchedule,
-    StaleSchedule, DuplicateSchedule };
+    StaleSchedule, DuplicateSchedule, ResourceBusy };
 enum class Result { Accepted, AlreadyAtTarget, RequiresSettling, Rejected };
 
 struct Config {
@@ -64,8 +65,13 @@ class CurtainLogic {
 public:
     CurtainLogic();
     bool begin(std::uint32_t nowMs, Config config);
+    bool bindMovementPermission(hardware::MovementPermission* port) {
+        if (moving() || !port) return false;
+        permission_=port; return true;
+    }
     void ingestLimits(std::uint32_t nowMs, LimitSnapshot limits);
     void ingestLight(std::uint32_t nowMs, LightSnapshot light);
+    void ingestLight(std::uint32_t nowMs,std::uint32_t acquiredAt,LightSnapshot light);
     void tick(std::uint32_t nowMs);
     void setDriverAvailable(std::uint32_t nowMs, bool available);
     Result command(std::uint32_t nowMs, Command command);
@@ -92,6 +98,7 @@ private:
     Result reject(BlockReason reason);
     Result requestMovement(std::uint32_t nowMs, Direction direction, Source source, bool home);
 
+    hardware::MovementPermission* permission_=nullptr;
     Config config_;
     Status status_;
     bool haveLimits_;

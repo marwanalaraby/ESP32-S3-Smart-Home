@@ -1,65 +1,41 @@
 #include "m6_curtains.h"
 
 #include <Arduino.h>
-#include <Wire.h>
+
 #include <cstdio>
 
 #include "gpio_config.h"
 #include "m6_hardware_config.h"
+#include "commissioned_profile.h"
+#include "../../hardware/esp_transports.h"
 
 namespace m6 {
 void Curtains::begin(std::uint32_t nowMs) {
-    logic_.begin(nowMs, defaultConfig());
-    limits_.begin(nowMs, defaultLimitConfig());
+    const auto& q=commissioned::profile();
+    Config config=defaultConfig();
+    if(q.motorReady()){config.directionVerified=true;config.maxSteps=q.maxSteps;config.stepIntervalMs=q.stepIntervalMs;config.motionTimeoutMs=q.timeoutMs;}
+    logic_.begin(nowMs,config);
+    logic_.bindMovementPermission(arbiter_);
+    auto lc=defaultLimitConfig();lc.wiringVerified=q.identity() && q.limits;
+    limits_.begin(nowMs,lc);
     light_.begin(nowMs, defaultLightConfig());
-    bh1750_.begin(nowMs, defaultBhConfig(), m6_hardware_config::kBh1750HardwareEnabled);
+    acquisition_.begin(nowMs,&hardware::productionI2c(),m6_hardware_config::kBh1750HardwareEnabled,q);
     planner_.begin(nowMs);
+    output_.attach(&hardware::productionGpio(),arbiter_,hardware::compiledBoard(),q);
     output_.begin();
     lastLimitsMs_ = nowMs;
     lastReport_ = -1;
-    if (m6_hardware_config::kLimitHardwareEnabled) {
+    if (m6_hardware_config::kLimitHardwareEnabled && commissioned::profile().identity() && commissioned::profile().limits) {
         pinMode(board_pins::kM6LimitOpen, INPUT_PULLUP);
         pinMode(board_pins::kM6LimitClosed, INPUT_PULLUP);
     }
-    // Neither motor GPIOs nor I2C are initialized here. No boot-time homing.
+    // No Wire SDK call occurs in this loop owner. No boot-time homing.
 }
 
 bool Curtains::serviceLight(std::uint32_t nowMs, std::uint32_t& completedAtMs) {
-    const BhAction action = bh1750_.next(nowMs);
-    if (action.kind != BhActionKind::None) {
-        bool ok = false;
-        std::uint16_t raw = 0;
-        // All Wire operations are inside this physical permission boundary.
-        // The bus must have one loop-context owner; Wire mutex waits are not a
-        // hard real-time guarantee even with a finite transaction timeout.
-        if (m6_hardware_config::kBh1750HardwareEnabled) {
-            if (action.kind == BhActionKind::BeginBus) {
-                Wire.setTimeOut(m6_hardware_config::kI2cTimeoutMs);
-                ok = Wire.begin(board_pins::kM6Sda, board_pins::kM6Scl,
-                                m6_hardware_config::kI2cClockHz);
-            } else if (action.kind == BhActionKind::WriteCommand) {
-                Wire.beginTransmission(m6_hardware_config::kBh1750Address);
-                const bool wrote = Wire.write(action.command) == 1;
-                const std::uint8_t result = Wire.endTransmission(true);
-                ok = wrote && result == 0;
-            } else if (action.kind == BhActionKind::ReadSample) {
-                const std::size_t count = Wire.requestFrom(
-                    m6_hardware_config::kBh1750Address, static_cast<std::size_t>(2), true);
-                ok = count == 2 && Wire.available() >= 2;
-                if (ok) {
-                    const int high = Wire.read();
-                    const int low = Wire.read();
-                    ok = high >= 0 && low >= 0;
-                    if (ok) raw = static_cast<std::uint16_t>((high << 8) | low);
-                }
-            }
-        }
-        completedAtMs = millis();
-        bh1750_.complete(completedAtMs, ok, raw);
-    }
     LightFrame frame;
-    if (!bh1750_.takeFrame(frame)) return false;
-    light_.ingest(completedAtMs, frame);
+    if (!acquisition_.poll(nowMs,frame,completedAtMs)) return false;
+    light_.ingest(completedAtMs,frame);
     return true;
 }
 
@@ -68,7 +44,7 @@ void Curtains::update(std::uint32_t nowMs) {
     if (static_cast<std::uint32_t>(nowMs - lastLimitsMs_) >= m6_hardware_config::kLimitPollingMs) {
         lastLimitsMs_ = nowMs;
         LimitFrame frame = {false, false, false, false};
-        if (m6_hardware_config::kLimitHardwareEnabled) {
+        if (m6_hardware_config::kLimitHardwareEnabled && commissioned::profile().identity() && commissioned::profile().limits) {
             frame = {true, true, digitalRead(board_pins::kM6LimitOpen) == HIGH,
                                   digitalRead(board_pins::kM6LimitClosed) == HIGH};
         }
@@ -76,23 +52,23 @@ void Curtains::update(std::uint32_t nowMs) {
         newLimits = true;
     }
     limits_.tick(nowMs);
-    // Forward a new limit sample before any bus transaction, preserving its
+    // Forward a new limit sample before polling asynchronous completions, preserving its
     // acquisition time and applying fast safety inhibition at the earliest point.
     publishLimits(logic_, nowMs, limits_.status(), newLimits);
     if (!logic_.status().motor.energize) {
-        // Clear any retained logical coil request before a possible I2C call.
+        // Clear retained coil intent before ordinary acquisition/snapshot work.
         planner_.update(nowMs, logic_.status().motor);
-        output_.apply(planner_.status());
+        output_.apply(planner_.status(),nowMs);
     }
     std::uint32_t completionMs = nowMs;
     const bool newLight = serviceLight(nowMs, completionMs);
     const std::uint32_t controlMs = millis();
     limits_.tick(controlMs);
     light_.tick(controlMs);
-    if (newLight) publishLight(logic_, completionMs, light_.status(), true);
+    if (newLight) logic_.ingestLight(controlMs,completionMs,light_.status());
     publishLimits(logic_, controlMs, limits_.status(), false);
     publishLight(logic_, controlMs, light_.status(), false);
-    logic_.setDriverAvailable(controlMs, output_.status().hardwareEnabled && output_.status().driverImplemented);
+    logic_.setDriverAvailable(controlMs, output_.status().hardwareEnabled && output_.healthy());
     logic_.tick(controlMs);
     planner_.update(controlMs, logic_.status().motor);
     if (planner_.status().budgetExhausted) {
@@ -102,7 +78,11 @@ void Curtains::update(std::uint32_t nowMs) {
         logic_.setDriverAvailable(controlMs, false);
         planner_.update(controlMs, logic_.status().motor);
     }
-    output_.apply(planner_.status());
+    output_.apply(planner_.status(),controlMs);
+    if(arbiter_ && arbiter_->motionHeld() && !logic_.status().motor.energize) {
+        if(!arbiter_->complete(arbiter_->lease(),output_.released()))arbiter_->quarantine();
+    }
+    if(output_.status().transportState==hardware::DriverState::Fault)logic_.setDriverAvailable(controlMs,false);
     reportStatus();
 }
 
@@ -113,7 +93,7 @@ void Curtains::reportStatus() {
     if (summary == lastReport_) return;
     char message[112];
     const int n = snprintf(message, sizeof(message),
-        "[M6] state=%u position=%u fault=%u block=%u motor=INHIBITED physical=unknown\n",
+        "[M6] state=%u position=%u fault=%u block=%u motor_gate=disabled_by_default physical=unknown\n",
         static_cast<unsigned>(current.state), static_cast<unsigned>(current.position),
         static_cast<unsigned>(current.fault), static_cast<unsigned>(current.blockReason));
     if (n > 0 && n < static_cast<int>(sizeof(message)) && Serial.availableForWrite() >= n) {

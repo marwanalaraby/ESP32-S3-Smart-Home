@@ -1,7 +1,5 @@
-# M2 - remote lighting control
+# M2 lighting module
 
-Round 3 implements production manual/automatic logic, gated sensor polling and inhibited relay/RGB output boundaries. See `docs/m2-implementation.md` for API, defaults, precedence and verification.
+Current S2B code: independent PIR/LDR controller and sensor adapter, real Branch B relay GPIO backend, real 45-byte WS2812B codec/RMT worker, and GPIO38 isolated OE sequencing. Physical activation remains false and qualification unknown. Requested/computed/last-written/transport/physical states are separate; without feedback, physical is Unknown.
 
-Own GPIO6 PIR and GPIO1 LDR independently of E2 GPIO4. Keep requested/computed lighting separate from physical outputs, which remain Unknown. Manual settings are protected; Automatic requires valid calibrated darkness and fresh motion. Schedule events require Automatic mode and trusted time and cannot bypass sensor constraints.
-
-Sensor reads and relay/strip hardware remain disabled in `include/m2_hardware_config.h`; actual relay and RGB electrical drivers are deferred. The output boundary makes no GPIO, buffer or strip-library calls. No Wi-Fi, web server, NTP or scheduling service is implemented. Confirm the RBS16464 circuit, carrier, sensor calibration and strip electrical path before any later physical activation.
+Networking, dashboard, SNTP, Berlin weekly schedules and persistent configuration are implemented in shared services. [Current M2 documentation](../../../docs/m2-implementation.md) and [driver contracts](../../../docs/production-drivers.md) describe ownership, profiles and remaining electrical blockers. Earlier round records describing these services/drivers as deferred are historical. No physical circuit test occurred.

@@ -6,7 +6,7 @@
 // Host transport spy, not an Arduino emulator. Any unexpected physical API
 // access is counted. Feature adapters below are the real production sources.
 namespace transport_spy {
-extern unsigned pinModes,reads,writes,adcCalls,wireCalls;
+extern unsigned pinModes,reads,writes,adcCalls,wireCalls,rmtCalls;
 extern std::uint32_t now;
 void reset();
 }

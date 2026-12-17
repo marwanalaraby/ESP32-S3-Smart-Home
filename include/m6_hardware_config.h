@@ -13,8 +13,9 @@ constexpr std::uint32_t kConversionWaitMs = 180;
 constexpr std::uint32_t kRetryBackoffMs = 1000;
 constexpr std::uint32_t kLimitPollingMs = 10;
 
-// The physical driver needs a reviewed motor/power/mechanical implementation.
+// The implemented driver requires reviewed motor/power/mechanical qualification.
 // A Boolean alone cannot enable coils or initiate homing.
+// Implementation exists; enabling is a separate reviewed commissioning step.
 static_assert(!kMotorHardwareEnabled,
-              "Implement and validate the physical motor backend before enabling it");
-}  // namespace m6_hardware_config
+              "Physical motor remains disabled until electrical and mechanical commissioning");
+} // namespace m6_hardware_config

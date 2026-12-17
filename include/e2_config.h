@@ -3,7 +3,7 @@
 #include <cstdint>
 
 namespace e2_config {
-// Enable only after the actual board, one LED/resistor and PIR wiring are reviewed.
+// Enable only after the actual board, five-LED MOSFET/resistor and independent PIR wiring are reviewed.
 // The full GPIO adapter compiles while this false default leaves all feature pins alone.
 constexpr bool kHardwareIoEnabled = false;
 constexpr std::uint32_t kInactivityTimeoutMs = 10000;

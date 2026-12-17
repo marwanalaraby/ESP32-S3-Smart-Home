@@ -1,3 +1,10 @@
+## S2B additive capability fields
+
+Schema 1 retains existing routes and strict command keys. Status adds system resource_arbiter, commissioning_schema and physical_qualification_available. M2 physical status adds implementation, compiled, qualification, transport, last_gpio, attempt and success fields; last_gpio is null before an attempted physical setup. M6 adds compiled, qualification and transport status. Physical state remains Unknown without feedback. resource_busy is an explicit M6 rejection. No activation, qualification mutation or homing bypass endpoint was added.
+
+## Retained design details / historical round evidence
+
+
 # Local HTTP API - Round 6
 
 ## Round 6 service contract

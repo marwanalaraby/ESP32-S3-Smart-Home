@@ -1,3 +1,4 @@
+#include "test_movement_permission.h"
 #include <cstdint>
 #include <cstdio>
 #include <limits>
@@ -35,7 +36,7 @@ bool ready(m6::CurtainLogic& logic, m6::Endpoint endpoint = m6::Endpoint::Closed
            m6::Config c = configured(), std::uint32_t now = 0) {
     if (!logic.begin(now, c)) return false;
     logic.ingestLimits(now, limits(endpoint));
-    logic.setDriverAvailable(now, true);
+    logic.setDriverAvailable(now, true); logic.bindMovementPermission(&testMovementPermission());
     return true;
 }
 void depart(m6::CurtainLogic& logic, std::uint32_t now) {
@@ -97,7 +98,7 @@ bool manualOpenAndCloseHaveCorrectDirectionRequests() {
 bool commandsAtEndpointAreIdempotentWithoutDriver() {
     m6::CurtainLogic logic;
     CHECK(ready(logic));
-    logic.setDriverAvailable(0, false);
+    logic.setDriverAvailable(0, false); logic.bindMovementPermission(&testMovementPermission());
     CHECK(logic.command(0, m6::Command::Close) == m6::Result::AlreadyAtTarget);
     CHECK(logic.command(1, m6::Command::Close) == m6::Result::AlreadyAtTarget);
     CHECK(off(logic) && logic.status().position == m6::Endpoint::Closed);
@@ -120,10 +121,10 @@ bool unknownPositionOnlyAllowsExplicitReviewedManualSeek() {
 bool unavailableDriverNeverReportsMovingOrResumesOnRecovery() {
     m6::CurtainLogic logic;
     CHECK(ready(logic));
-    logic.setDriverAvailable(0, false);
+    logic.setDriverAvailable(0, false); logic.bindMovementPermission(&testMovementPermission());
     CHECK(logic.command(0, m6::Command::Open) == m6::Result::Rejected);
     CHECK(logic.status().lastReject == m6::BlockReason::DriverUnavailable && off(logic));
-    logic.setDriverAvailable(1, true);
+    logic.setDriverAvailable(1, true); logic.bindMovementPermission(&testMovementPermission());
     logic.tick(2);
     CHECK(off(logic));
     CHECK(logic.command(2, m6::Command::Open) == m6::Result::Accepted);
@@ -282,10 +283,10 @@ bool driverLossRequiresResolvedCauseAndExplicitRecovery() {
     CHECK(ready(logic));
     CHECK(logic.command(0, m6::Command::Open) == m6::Result::Accepted);
     depart(logic, 1);
-    logic.setDriverAvailable(2, false);
+    logic.setDriverAvailable(2, false); logic.bindMovementPermission(&testMovementPermission());
     CHECK(logic.status().fault == m6::Fault::DriverLost && off(logic));
     CHECK(logic.clearFault(2) == m6::Result::Rejected);
-    logic.setDriverAvailable(3, true);
+    logic.setDriverAvailable(3, true); logic.bindMovementPermission(&testMovementPermission());
     CHECK(logic.status().fault == m6::Fault::DriverLost);
     CHECK(logic.clearFault(3) == m6::Result::Accepted);
     CHECK(logic.status().fault == m6::Fault::None && logic.status().stopHold && off(logic));
@@ -611,7 +612,7 @@ bool actualLimitDebouncerStopsPlannerBeforeEndpointConfirmation() {
     CHECK(input.status().debounced);
     m6::CurtainLogic logic;
     CHECK(logic.begin(30, configured()));
-    logic.ingestLimits(30, input.status()); logic.setDriverAvailable(30, true);
+    logic.ingestLimits(30, input.status()); logic.setDriverAvailable(30, true); logic.bindMovementPermission(&testMovementPermission());
     CHECK(logic.command(30, m6::Command::Open) == m6::Result::Accepted);
     m6::StepPlanner planner; planner.begin(30); planner.update(30, logic.status().motor);
     planner.update(33, logic.status().motor);
@@ -633,7 +634,7 @@ bool actualStepBudgetFaultAndInhibitedMotorRemainLogical() {
     m6::CurtainLogic logic;
     CHECK(ready(logic, m6::Endpoint::Closed, c));
     CHECK(logic.command(0, m6::Command::Open) == m6::Result::Accepted);
-    m6::StepPlanner planner; m6::InhibitedMotor output;
+    m6::StepPlanner planner; m6::MotorOutputs output;
     planner.begin(0); planner.update(0, logic.status().motor);
     planner.update(3, logic.status().motor); output.apply(planner.status());
     CHECK(planner.status().logicalSteps == 1 && planner.status().stepDue);
@@ -642,7 +643,7 @@ bool actualStepBudgetFaultAndInhibitedMotorRemainLogical() {
     logic.reportStepBudgetExceeded(7);
     CHECK(logic.status().fault == m6::Fault::StepBudgetExceeded && off(logic));
     planner.update(7, logic.status().motor); output.apply(planner.status());
-    CHECK(!output.status().hardwareEnabled && !output.status().driverImplemented);
+    CHECK(!output.status().hardwareEnabled && output.status().driverImplemented);
     CHECK(!output.status().physicalStateKnown && !output.status().transmissionAttempted);
     CHECK(output.status().lastLogicalMask == 0);
     CHECK(logic.status().position == m6::Endpoint::Unknown);
@@ -748,7 +749,7 @@ bool cachedQualifiedLimitPublicationCannotRenewCoreFreshness() {
     m6::CurtainLogic logic;
     CHECK(logic.begin(1, c));
     m6::publishLimits(logic, 1, input.status(), true);
-    logic.setDriverAvailable(1, true);
+    logic.setDriverAvailable(1, true); logic.bindMovementPermission(&testMovementPermission());
     CHECK(logic.command(1, m6::Command::Open) == m6::Result::Accepted);
     input.tick(50);
     m6::publishLimits(logic, 50, input.status(), false);

@@ -33,7 +33,8 @@ int main() {
     const unsigned excluded[]={0,3,15,16,18,19,20,26,27,28,29,30,31,32,33,34,35,36,37,39,40,41,42,43,44,45,46,48,255};
     for (auto pin:excluded) if (board_pins::allowed(static_cast<std::uint8_t>(pin))) reserved=false;
     check(reserved,"straps USB memory UART LEDs inaccessible and high-glitch pins are rejected");
-    check(board_pins::kAssignmentCount==15 && board_pins::validAssignments(board_pins::kAssignedPins,15),"all fifteen Nano assignments are unique and project-eligible");
+    check(board_pins::kAssignmentCount==16 && board_pins::validAssignments(board_pins::kAssignedPins,16),"all sixteen Nano assignments are unique and project-eligible");
+    check(board_pins::kM2StripEnable==D11 && D11==38,"RGB OE is independently assigned to nativeGPIO38/D11");
     const std::uint8_t duplicate[]={4,4},usb[]={4,19},strap[]={4,3},inaccessible[]={4,16},led[]={4,48};
     check(!board_pins::validAssignments(duplicate,2) && !board_pins::validAssignments(usb,2) &&
         !board_pins::validAssignments(strap,2) && !board_pins::validAssignments(inaccessible,2) &&

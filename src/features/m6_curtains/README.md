@@ -1,7 +1,5 @@
-# M6 - smart curtains / blinds
+# M6 curtains module
 
-Round 4 implements pure curtain control, qualified BH1750/limit evidence, a bounded logical step planner, an inhibited motor backend and an Arduino owner. See [M6 implementation](../../../docs/m6-implementation.md) for the complete FSM, API, configuration, safety gates and test evidence.
+Current S2B code: existing FSM/limits/light qualification/half-step planner, real ULN2003 masked GPIO backend, common resource permission and asynchronous BH1750 transport. Default motor/limit/BH1750 gates remain false; direction, wiring, mechanical/thermal acceptance and measured travel/stopping data are uncommissioned. No boot homing or physical motion occurred.
 
-The controller starts Manual/UnknownPosition with no motion. Endpoint evidence, requested movement and physical output status are separate. No motor GPIO driver exists; physical state remains unknown. BH1750 and limit acquisition are disabled, direction unverified and homing unconfigured. No physical homing, firmware upload or hardware test has occurred.
-
-Future commands must be serialized through `Curtains::control()` in loop context. The module owns only its GPIO allocation and never changes E2/M2 state. Networking, civil-time service, physical commissioning and electrical motor implementation remain deferred.
+Shared Wi-Fi/dashboard, time, schedules and persistence are implemented. [Current M6 documentation](../../../docs/m6-implementation.md), [architecture](../../../docs/architecture.md) and [driver contracts](../../../docs/production-drivers.md) distinguish code/compilation from physical acceptance. Older deferred-service/inhibited-backend descriptions are historical, not current status.

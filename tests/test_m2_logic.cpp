@@ -819,7 +819,7 @@ bool m2InstancesDoNotShareModeSensorsOrScheduleState() {
 
 bool inhibitedBoundaryTracksOnRequestWithoutClaimingPhysicalOn() {
     m2::LightingLogic logic;
-    m2::InhibitedOutputs outputs;
+    m2::Outputs outputs;
     CHECK(logic.begin(0, calibrated()));
     CHECK(logic.setMaster(1));
     outputs.apply(logic.status().computed);
@@ -828,14 +828,14 @@ bool inhibitedBoundaryTracksOnRequestWithoutClaimingPhysicalOn() {
     CHECK(outputs.status().relay2 == m2::PhysicalState::Unknown);
     CHECK(outputs.status().strip == m2::PhysicalState::Unknown);
     CHECK(!outputs.status().relayHardwareEnabled && !outputs.status().stripHardwareEnabled);
-    CHECK(!outputs.status().relayDriverImplemented && !outputs.status().stripDriverImplemented);
+    CHECK(outputs.status().relayDriverImplemented && outputs.status().stripDriverImplemented);
     CHECK(!outputs.status().physicalFeedbackAvailable && !outputs.status().outputTransmissionAttempted);
     return true;
 }
 
 bool inhibitedBoundaryTracksOffWithoutClaimingPhysicalOff() {
     m2::LightingLogic logic;
-    m2::InhibitedOutputs outputs;
+    m2::Outputs outputs;
     CHECK(logic.begin(0, calibrated()));
     CHECK(logic.setMaster(1));
     outputs.apply(logic.status().computed);
@@ -846,7 +846,7 @@ bool inhibitedBoundaryTracksOffWithoutClaimingPhysicalOff() {
     CHECK(outputs.status().relay2 == m2::PhysicalState::Unknown);
     CHECK(outputs.status().strip == m2::PhysicalState::Unknown);
     CHECK(!outputs.status().relayHardwareEnabled && !outputs.status().stripHardwareEnabled);
-    CHECK(!outputs.status().relayDriverImplemented && !outputs.status().stripDriverImplemented);
+    CHECK(outputs.status().relayDriverImplemented && outputs.status().stripDriverImplemented);
     CHECK(!outputs.status().physicalFeedbackAvailable && !outputs.status().outputTransmissionAttempted);
     outputs.begin();
     CHECK(isOff(outputs.status().lastComputedRequest));

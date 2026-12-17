@@ -30,6 +30,7 @@ m2::Lighting roomLighting;
 m6::Curtains curtains;
 dashboard::NetworkService network;
 services::Services systemServices;
+hardware::ResourceArbiter resources;
 uint32_t lastStatusMs = 0;
 
 void printStartupDiagnostics() {
@@ -37,7 +38,7 @@ void printStartupDiagnostics() {
     // Read chip capacity only after the core confirms PSRAM initialization.
     const uint32_t psramBytes = psramFound() ? esp_spiram_get_size() : 0;
     Serial.printf("\n=== %s ===\n", app_config::kProjectName);
-    Serial.printf("Firmware: %s | Round 7A board migration\n", app_config::kVersion);
+    Serial.printf("Firmware: %s | S2B default-denied production drivers\n", app_config::kVersion);
     Serial.printf("Board profile: %s | GPIO API: native numbers\n",board_profile::kName);
     Serial.printf("NVS init result: %d | automatic error-triggered formatting blocked\n",
                   startup_storage::observedInitializationResult());
@@ -67,7 +68,7 @@ void printStartupDiagnostics() {
     Serial.printf("PIR GPIOs: E2=%u (A3), M2=%u (D3); separate physical devices required.\n",
                   static_cast<unsigned>(board_pins::kE2Pir),
                   static_cast<unsigned>(board_pins::kM2Pir));
-    Serial.printf("E2 hardware I/O: %s | M2/M6 outputs inhibited; network configured locally.\n",
+    Serial.printf("E2 hardware I/O: %s | M2/M6 drivers implemented; physical activation disabled; network configured locally.\n",
                   hallway.hardwareIoEnabled() ? "enabled" : "disabled pending wiring review");
     Serial.printf("M2 sensor reads: %s | relay/strip physical state: unknown\n",
                   roomLighting.sensorReadingsEnabled() ? "enabled" : "disabled");
@@ -82,6 +83,8 @@ void setup() {
     // No wait for a serial client. E2 keeps its GPIOs untouched while I/O is disabled.
     printStartupDiagnostics();
     lastHeartbeatMs = millis();
+    resources.begin(1,lastHeartbeatMs);
+    roomLighting.attachArbiter(&resources);curtains.attachArbiter(&resources);systemServices.attachArbiter(&resources);
     hallway.begin(lastHeartbeatMs);
     roomLighting.begin(lastHeartbeatMs);
     curtains.begin(lastHeartbeatMs);
@@ -91,16 +94,25 @@ void setup() {
 
 void loop() {
     const uint32_t nowMs = millis();
-    hallway.update(nowMs);
-    roomLighting.update(nowMs);
-    curtains.update(nowMs);
+    resources.poll(nowMs);
+    dashboard::Pending command;
+    bool haveCommand=network.take(millis(),command) && network.current(command);
+    if(haveCommand && dashboard::isStop(command.command)) {
+        systemServices.cancelCurtains();
+        const auto result=dashboard::dispatch(command.command,millis(),hallway,roomLighting.control(),curtains.control());
+        network.finish(command,result);
+        curtains.update(millis());
+        haveCommand=false;
+    }
+    hallway.update(millis());
+    roomLighting.update(millis());
+    curtains.update(millis());
     const auto monotonicMs=static_cast<uint64_t>(esp_timer_get_time())/1000U;
     systemServices.network(network.linkUp(),network.observedRevision());
     systemServices.update(millis(),monotonicMs,curtains.status().motor.energize);
     // The loop is the only controller owner. Network tasks only enqueue/copy;
     // shared access here is always zero-wait. Recheck epoch at dispatch start.
-    dashboard::Pending command;
-    if (network.take(millis(), command) && network.current(command)) {
+    if (haveCommand && network.current(command)) {
         if (dashboard::isStop(command.command)) systemServices.cancelCurtains();
         const auto result = dashboard::dispatch(command.command, millis(), hallway,
                                                 roomLighting.control(), curtains.control());
@@ -116,6 +128,7 @@ void loop() {
         lastStatusMs = statusMs;
         dashboard::Snapshot snapshot = {};
         snapshot.firmware = app_config::kVersion;
+        snapshot.resourceState=resources.name();
         const auto clock=systemServices.control().time(static_cast<uint64_t>(esp_timer_get_time())/1000U);
         snapshot.civilClock=&clock;
         snapshot.uptimeMs = static_cast<uint64_t>(esp_timer_get_time()) / 1000U;

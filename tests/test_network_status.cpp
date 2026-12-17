@@ -1,3 +1,4 @@
+#include "test_movement_permission.h"
 #include <ArduinoJson.h>
 #include <cstddef>
 #include <cstdint>
@@ -28,8 +29,8 @@ dashboard::Snapshot baseline() {
     lighting.begin(0, m2::defaultConfig());
     m6::CurtainLogic curtains;
     curtains.begin(0, m6::defaultConfig());
-    m2::InhibitedOutputs lightingOutput;
-    m6::InhibitedMotor motorOutput;
+    m2::Outputs lightingOutput;
+    m6::MotorOutputs motorOutput;
     dashboard::Snapshot snapshot = {};
     snapshot.firmware = "host-fixture-round5";
     snapshot.uptimeMs = 0x100000005ULL;
@@ -74,7 +75,7 @@ bool schemaAndMetadataUseStableExactFields() {
     for (const char* key : keys) CHECK(doc.containsKey(key));
     CHECK(doc["schema"].as<unsigned>() == 1 && doc["sequence"].as<unsigned>() == 42);
     CHECK(text(doc["session"], snapshot.session));
-    CHECK(doc["system"].as<JsonObjectConst>().size() == 5);
+    CHECK(doc["system"].as<JsonObjectConst>().size() == 8);
     CHECK(text(doc["system"]["firmware"], snapshot.firmware));
     CHECK(doc["system"]["uptime_ms"].as<std::uint64_t>() == 0x100000005ULL);
     CHECK(doc["system"]["free_heap"].as<unsigned>() == 123456);
@@ -104,8 +105,13 @@ bool defaultHardwareAndUnavailableSensorsStayUnknown() {
     CHECK(text(doc["m6"]["position"], "unknown"));
     CHECK(text(doc["m6"]["physical"]["state"], "unknown"));
     CHECK(!doc["m6"]["physical"]["hardware_enabled"].as<bool>());
-    CHECK(!doc["m6"]["physical"]["driver_implemented"].as<bool>());
+    CHECK(doc["m6"]["physical"]["driver_implemented"].as<bool>());
+    CHECK(doc["m6"]["physical"]["driver_compiled"].as<bool>() && !doc["m6"]["physical"]["qualified"].as<bool>());
+    CHECK(text(doc["system"]["resource_arbiter"],"not_attached"));
+    CHECK(doc["system"]["commissioning_schema"].as<unsigned>()==1 && !doc["system"]["physical_qualification_available"].as<bool>());
     CHECK(!doc["m6"]["physical"]["transmission_attempted"].as<bool>());
+    CHECK(doc["m2"]["physical"]["last_gpio1"].isNull() && doc["m2"]["physical"]["last_gpio2"].isNull());
+    CHECK(!doc["m2"]["physical"]["relay_transport_success"].as<bool>());
     return true;
 }
 bool connectedAndDisconnectedNetworkStateAreDistinct() {
@@ -182,7 +188,7 @@ bool m2RequestedComputedAndPhysicalPlanesStaySeparate() {
     CHECK(lighting.setMode(m2::Mode::Automatic));
     lighting.ingestSensors(1, {true, true, true, 3000});
     CHECK(!lighting.status().requestedManual.relay1On && lighting.status().computed.relay1On);
-    m2::InhibitedOutputs output; output.apply(lighting.status().computed);
+    m2::Outputs output; output.apply(lighting.status().computed);
     snapshot.lighting = lighting.status(); snapshot.lightingConfig = lighting.config();
     snapshot.lightingOutput = output.status();
     char buffer[dashboard::kStatusBytes]; StaticJsonDocument<8192> doc;
@@ -293,17 +299,19 @@ bool m6LogicalMotorNeverImpliesPhysicalMovement() {
     m6::Config config = m6::defaultConfig(); config.directionVerified = true;
     m6::CurtainLogic curtains; CHECK(curtains.begin(0, config));
     curtains.ingestLimits(0, {true, true, true, false, true, true, m6::Endpoint::Closed});
-    curtains.setDriverAvailable(0, true);
+    curtains.setDriverAvailable(0, true); curtains.bindMovementPermission(&testMovementPermission());
     CHECK(curtains.command(0, m6::Command::Open) == m6::Result::Accepted);
     m6::StepPlanner planner; planner.begin(0); planner.update(0, curtains.status().motor);
     planner.update(3, curtains.status().motor);
-    m6::InhibitedMotor output; output.apply(planner.status());
+    m6::MotorOutputs output; output.apply(planner.status());
     snapshot.curtains = curtains.status(); snapshot.motorOutput = output.status();
     char buffer[dashboard::kStatusBytes]; StaticJsonDocument<8192> doc;
     CHECK(encode(snapshot, doc, buffer, sizeof(buffer)));
     CHECK(doc["m6"]["motor"]["energize"].as<bool>() && text(doc["m6"]["motor"]["direction"], "opening"));
     CHECK(text(doc["m6"]["position"], "unknown") && text(doc["m6"]["physical"]["state"], "unknown"));
     CHECK(!doc["m6"]["physical"]["transmission_attempted"].as<bool>());
+    CHECK(doc["m2"]["physical"]["last_gpio1"].isNull() && doc["m2"]["physical"]["last_gpio2"].isNull());
+    CHECK(!doc["m2"]["physical"]["relay_transport_success"].as<bool>());
     CHECK(!doc["system"]["hardware_ready"].as<bool>());
     return true;
 }

@@ -11,6 +11,7 @@ namespace dashboard {
 struct Snapshot {
     const services::ClockStatus* civilClock;
     const char* firmware;
+    const char* resourceState;
     std::uint64_t uptimeMs;
     std::uint32_t freeHeap;
     std::uint32_t freePsram;

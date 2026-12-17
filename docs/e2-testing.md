@@ -1,3 +1,10 @@
+## S2B E2 electrical contract
+
+The 22 E2 logic cases and default-disabled adapter tests remain. GPIO5 HIGH controls five LEDs through an IRLML2502 candidate with a 330-ohm gate resistor and 100k pulldown; each LED has its own 330-ohm resistor. Hardware I/O additionally requires immutable PIR/LED qualification. All gates and default qualification deny activation. Networking and persistent timeout settings are implemented. No physical LED/PIR test occurred.
+
+## Retained design details / historical round evidence
+
+
 # E2 implementation and software test record
 
 December 13, 2026. **Implemented and compiled; 22 host logic tests passed. No physical PIR, LED, GPIO or ESP32 execution has been tested.** This does not mark the university E2 hardware requirement complete.

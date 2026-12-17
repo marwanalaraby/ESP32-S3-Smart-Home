@@ -114,7 +114,7 @@ const char* curtainReason(m6::BlockReason v) {
         "wrong_mode", "fault_latched", "limits_unavailable", "limits_unsettled", "driver_unavailable",
         "direction_unverified", "homing_direction_unconfigured", "home_required", "requires_settling",
         "cooldown", "stop_hold", "light_unavailable", "clock_unverified", "invalid_schedule",
-        "stale_schedule", "duplicate_schedule"};
+        "stale_schedule", "duplicate_schedule", "resource_busy"};
     const auto n = static_cast<unsigned>(v);
     return n < sizeof(names)/sizeof(names[0]) ? names[n] : "unknown";
 }

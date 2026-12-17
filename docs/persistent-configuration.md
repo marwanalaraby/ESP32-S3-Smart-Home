@@ -1,3 +1,10 @@
+## S2B storage resource grants
+
+Every application journal save reserves a Flash lease before handoff. An exact terminal job/lease acknowledgment after commit and readback releases it. Flash, motion and RGB waveform ownership exclude one another. Timeout quarantines the resource rather than releasing it. Qualification and movement permission are never persisted. The existing journal format, replay protections and safe user preferences remain unchanged.
+
+## Retained design details / historical round evidence
+
+
 # Persistent configuration - Round 6
 
 ## Round 7A framework startup correction

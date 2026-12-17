@@ -6,16 +6,16 @@
 #include <cstdio>
 
 namespace transport_spy {
-unsigned pinModes=0,reads=0,writes=0,adcCalls=0,wireCalls=0;
+unsigned pinModes=0,reads=0,writes=0,adcCalls=0,wireCalls=0,rmtCalls=0;
 std::uint32_t now=0;
-void reset() { pinModes=reads=writes=adcCalls=wireCalls=0; }
+void reset() { pinModes=reads=writes=adcCalls=wireCalls=rmtCalls=0; }
 }
 SerialSpy Serial;
 WireSpy Wire;
 namespace {
 unsigned passed=0,failed=0;
 void check(bool value,const char* name) { std::printf("%s: %s\n",value?"PASS":"FAIL",name); if(value)++passed;else++failed; }
-bool untouched() { return !transport_spy::pinModes && !transport_spy::reads && !transport_spy::writes && !transport_spy::adcCalls && !transport_spy::wireCalls; }
+bool untouched() { return !transport_spy::pinModes && !transport_spy::reads && !transport_spy::writes && !transport_spy::adcCalls && !transport_spy::wireCalls && !transport_spy::rmtCalls; }
 }
 int main() {
     e2::Hallway hallway; m2::Lighting room; m6::Curtains curtain;

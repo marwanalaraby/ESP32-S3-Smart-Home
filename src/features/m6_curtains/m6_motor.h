@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "m6_types.h"
+#include "../../hardware/output_drivers.h"
 
 namespace m6 {
 struct StepStatus {
@@ -45,18 +46,28 @@ struct MotorOutputStatus {
     bool physicalStateKnown;
     bool transmissionAttempted;
     std::uint8_t lastLogicalMask;
+    bool driverCompiled,qualified;
+    hardware::DriverState transportState;
 };
 
-// The production output boundary records intent only. It never initializes
-// GPIOs, energizes a driver, or reports a known physical ON/OFF state.
-class InhibitedMotor {
+// Production facade executes the real GPIO backend only after gate/profile
+// validation. Physical coil/motion feedback remains unknown in all configurations.
+class MotorOutputs {
 public:
-    InhibitedMotor();
+    MotorOutputs();
+    void attach(hardware::GpioTransport*,hardware::ResourceArbiter*,hardware::Board,const hardware::Qualification&);
     void begin();
-    void apply(const StepStatus& request);
+    void apply(const StepStatus& request,std::uint32_t now=0);
+    bool released() const { return driver_.released(); }
+    bool healthy() const { return driver_.state()==hardware::DriverState::Ready || driver_.state()==hardware::DriverState::Busy; }
     const MotorOutputStatus& status() const { return status_; }
 
 private:
     MotorOutputStatus status_;
+    hardware::MotorDriver driver_;
+    hardware::GpioTransport* io_=nullptr;
+    hardware::ResourceArbiter* arbiter_=nullptr;
+    hardware::Board board_=hardware::Board::Unknown;
+    const hardware::Qualification* qualification_=&hardware::uncommissioned();
 };
 }  // namespace m6
