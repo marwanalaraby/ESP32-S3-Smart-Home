@@ -1,12 +1,7 @@
-# Outstanding components and tools - S2B
+# Additional parts and tools - S2C
 
-No purchasing or physical activation is authorized. Confirm actual inventory first; ordered is not received, and received is not qualified. The user owns no multimeter. Borrow laboratory instruments, including a meter, scope, current-limited supply and soldering/inspection equipment before physical tests.
+Use the consolidated [practical BOM](bom.md). The actual purchased list is authoritative; no purchase occurred. The owned RBS relay is the main conditional design, with an independent regulator and two NPN sinks. Seeed/LVC is an unowned alternative, not a mandatory replacement. The owned RGB component is a seven-pixel ring.
 
-- Proposed Branch B: Seeed 103020132 relay, SN74LVC2T45DCUR, VSSOP adapter, Grove pigtail, decouplers, bias resistors and two separate indicator loads. These are not claimed owned or instructor-approved. The existing nominal 3 V BESTEP module remains unsupported.
-- Confirm the 15-pixel strip revision, HCT125N, two NC switches, five white LEDs, individual 330-ohm resistors and regulated 5 V / 3 A supply. Identify actual manufacturer, pin order, quantities and ratings.
-- E2 candidate: IRLML2502 on a soldered SOT-23 adapter, 330-ohm gate resistor and 100k pulldown. RGB candidate: 2N3904, 2.2k base resistor, 100k base bias, 10k OE pullup, 330-ohm data resistor and reviewed 10k data biases.
-- Sensor/motor/limit series and bias resistors, optional I2C pullups after inspection of onboard resistors, local bypass and reservoir capacitors.
-- Qualified DC main/branch fuses and holders, accessible actuator disconnect, rated barrel/terminals, distribution expansion, insulation, labels and strain relief. Do not route aggregate actuator current through breadboards or Dupont jumpers.
-- Rigid motor/switch mounts, coupler, spool, guides, stops and secured mechanics against release backdrive. Measure travel, stopping margin and thermal operation before commissioning.
+Required assembly functions include a qualified E2 MOSFET/adapter, three NPN interfaces and their base/default-OFF bias resistors, limit/motor/PIR/data biases, relay supply and stability capacitors, protected distribution/DC disconnect, mechanical mounts and two separate relay demonstration loads. The ten owned 330-ohm resistors cover nine allocated positions; all five owned LEDs remain E2. Single owned 100nF bypass goes to HCT, single 1000uF reservoir to ring. Inspect onboard bypass/pullups before ordering duplicates.
 
-HCT rail-loss/back-power behavior and actual strip identity remain unresolved. No software flag substitutes for qualification. See [inventory](hardware-inventory.md), [power](power-distribution.md) and [production contracts](production-drivers.md). S3 must establish exact BOM and ratings before the final KiCad diagram; no replacement purchases are implied.
+Exact regulator supply limits/current/part/caps, fuse coordination and HCT power-order solution remain unresolved rather than replaced by guessed parts. Borrow a multimeter, current-limited supply, scope and soldering/inspection access. The user owns no multimeter. No extra sensor or bonus feature is proposed.

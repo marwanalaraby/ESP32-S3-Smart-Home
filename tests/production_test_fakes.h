@@ -19,6 +19,7 @@ inline hardware::Qualification syntheticProfile() {
     q.shifter = hardware::LevelShifter::Hct125NpnOe;
     q.stripIdentity = q.stripElectrical = q.hctPowerSafe = true;
     q.brightnessCap = 255;
+    q.rgbPixels = hardware::kPixels;
     q.motor = hardware::MotorInterface::Uln2003FourPhase;
     q.motorElectrical = q.wiring = q.phaseOrder = q.direction = q.limits = q.mechanics = q.thermal =
         true;

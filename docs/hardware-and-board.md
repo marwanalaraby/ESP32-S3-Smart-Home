@@ -1,8 +1,9 @@
-## S2B current hardware contract
+## S2C actual hardware contract
 
-The target is Nano-M with 16 MB flash, 8 MB PSRAM, native GPIO/USB and 16 project signals including GPIO38 OE. Branch B relay translation and five-LED E2 are software design selections; parts are not claimed purchased or qualified. Real drivers/workers compile; all seven hardware gates and default commissioning data deny I/O. See electrical-safety.md, power-distribution.md and hardware-inventory.md for current restrictions. Earlier foundation descriptions below are historical.
+Actual purchased inventory supersedes old provisional lists. Nano-M custom16MB/8MB/nativeUSB and16signals remain; RGB is7pixels/21bytes; owned RBS16464 through a conditional NPN interface replaces unpurchased Grove as the main design. See actual-component-compatibility.md, bom.md and wiring-connections.md. All seven gates and immutable defaults deny physical I/O.
 
 ## Retained design details / historical round evidence
+
 
 
 # Hardware and board configuration

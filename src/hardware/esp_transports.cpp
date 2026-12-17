@@ -153,21 +153,21 @@ class EspRmt final : public RmtTransport {
                     !job.lease.epoch || !job.lease.token ||
                     !encodePulses(job.bytes, sizeof(job.bytes), job.timing, pulses_, kSymbols) ||
                     rmt_wait_tx_done(RMT_CHANNEL_0, 0) != ESP_OK) {
-                    r.quiescent = true;
+                    r.quiescent = rmt_wait_tx_done(RMT_CHANNEL_0, 0) == ESP_OK;
                     r.completedAt = millis();
                     xQueueSend(replies_, &r, portMAX_DELAY);
                 } else {
                     last = job.id;
-                    for (unsigned i = 0; i < 360; ++i) {
+                    for (unsigned i = 0; i < kFrameBytes * 8; ++i) {
                         items_[i].val = 0;
                         items_[i].level0 = 1;
                         items_[i].duration0 = pulses_[i].high;
                         items_[i].duration1 = pulses_[i].low;
                     }
                     // A zero first duration is an RMT terminator, not a LOW pulse.
-                    items_[360].val = 0;
-                    items_[360].duration0 = 12000;
-                    items_[360].duration1 = 1;
+                    items_[kSymbols - 1].val = 0;
+                    items_[kSymbols - 1].duration0 = 12000;
+                    items_[kSymbols - 1].duration1 = 1;
                     // Legacy IDF takes an internal semaphore even with false;
                     // only this worker calls it and only after terminal polling.
                     if (rmt_write_items(RMT_CHANNEL_0, items_, kSymbols, false) == ESP_OK) {

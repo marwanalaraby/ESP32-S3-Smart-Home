@@ -1,8 +1,9 @@
-## S2B additive capability fields
+## S2C actual-component status
 
-Schema 1 retains existing routes and strict command keys. Status adds system resource_arbiter, commissioning_schema and physical_qualification_available. M2 physical status adds implementation, compiled, qualification, transport, last_gpio, attempt and success fields; last_gpio is null before an attempted physical setup. M6 adds compiled, qualification and transport status. Physical state remains Unknown without feedback. resource_busy is an explicit M6 rejection. No activation, qualification mutation or homing bypass endpoint was added.
+Existing routes/schema1 and strip keys remain compatible. M2 physical status adds relay_component, relay_interface, rgb_component, rgb_pixels=7, rgb_payload_bytes=21, rgb_symbols=169 and rgb_revision_qualified. module_input1_commanded/module_input2_commanded are derived requested module levels, not measured voltage. Last GPIO/module commands are null until a successful latch write/preload. Physical contacts/pixels remain Unknown; actual default revision qualification is false. No profile/activation bypass route exists.
 
 ## Retained design details / historical round evidence
+
 
 
 # Local HTTP API - Round 6

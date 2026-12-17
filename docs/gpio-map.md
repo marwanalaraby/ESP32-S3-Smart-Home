@@ -14,8 +14,8 @@ Every Arduino GPIO/ADC/Wire argument below is the native number in `board_pins::
 | `kE2Led` | 5 | E2 hallway light | `D2` | Native GPIO5 | Output |3.3 V logic|R1|330R per LED; default-low external driver for five LEDs|No|
 | `kM2Pir` | 6 | M2 independent PIR | `D3` | Native GPIO6 | Input |3.3 V logic|R1|Separate physical sensor; 10k to GND; proposed1k series|No|
 | `kM2Ldr` | 1 | M2 LDR / ADC1_CH0 | `A0` | Native GPIO1 | Analog input |3.3 V logic|R1|Verified3.3 V divider; no5 V signal; calibrate polarity|No|
-| `kM2Relay1` | 21 | M2 relay1 interface | `D10` | Native GPIO21 | Output |3.3 V logic|R2|Branch B SN74LVC2T45; external pulldown s; HIGH energizes|No|
-| `kM2Relay2` | 47 | M2 relay2 interface | `D12` | Native GPIO47 | Output |3.3 V logic|R2|Same Branch B translator; verify actual R8 domain|No|
+| `kM2Relay1` | 21 | M2 relay1 interface | `D10` | Native GPIO21 | Output |3.3 V logic|R2|Owned RBS16464 via qualified NPN; GPIO HIGH -> moduleLOW|No|
+| `kM2Relay2` | 47 | M2 relay2 interface | `D12` | Native GPIO47 | Output |3.3 V logic|R2|Same owned-relay NPN interface; verify actual R8 domain|No|
 | `kM2StripData` | 7 | M2 strip data | `D4` | Native GPIO7 | Output |3.3 V logic|R1|HCT A pulldown; 5 V HCT Y via330R to DIN; reviewed OE/sequence|No|
 | `kM2StripEnable` | 38 | M2 isolated RGB OE | `D11` | Native GPIO38 | Output |3.3V base, 5V OE isolated|R2|2.2k base, 100k B-E, 10k OE-to5V; LOW disables buffer|No|
 | `kM6Sda` | 11 | M6 BH1750 SDA | `A4` | Native GPIO11 | Bidirectional open-drain |3.3 V logic|R1|Verified pullup to3.3 V; inspect GY-302 regulator/DVI|No|
@@ -29,7 +29,7 @@ Every Arduino GPIO/ADC/Wire argument below is the native number in `board_pins::
 
 **R1:** documented typical LOW startup glitch on these GPIO s; reset/pulls/boot sequencing are not qualified electrically. Firmware leaves pins untouched while inhibited. **R2:** not in that listed glitch group, but reset-OFF is still unverified. External default-off interfaces and real reset/brownout/power-sequence waveform tests are mandatory before actuator approval. Internal pulls and later software latch levels are not a pre-firmware guarantee.
 
-The relay table uses the proposed Seeed 103020132 plus SN74LVC2T45 interface, with GPIO HIGH energize and LOW deactivate. The existing 3 V BESTEP module is an unsupported physical alternative until qualified. RGB data uses HCT125N; GPIO38 drives its NPN-isolated OE. OE does not establish physical strip OFF, and unresolved HCT rail-loss/back-power behavior blocks activation. All three electrical backends now contain real code but all gates/default profiles deny physical activation.
+The relay table uses the owned RBS16464 through external NPN sinks and an independent qualified relay supply. GPIO HIGH requests module input LOW; supply/input/clamp/reset acceptance remains blocked. Direct-low GPIO is a separate conditional profile. Unowned Grove/LVC is fallback only. RGB is the actual seven-pixel ring; data uses HCT and GPIO38 controls its isolated OE. Silicon revision and HCT power order remain unqualified. All gates and default profiles deny activation. See the [corrected pin/net register](wiring-connections.md).
 
 ## Changes from Round6
 

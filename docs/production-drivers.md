@@ -1,44 +1,31 @@
-# S2B production contracts and qualification
+# Actual-component production contracts - S2C
 
-Engineering input: S2A-DESIGN-01, software direction explicitly approved in the S2B request. The chosen design is Branch B Seeed 103020132 with SN74LVC2T45DCUR, HCT125N RGB with NPN-isolated OE GPIO38, and five E2 LEDs through a MOSFET. Parts are proposed, not purchased/received by inference. The old 3 V BESTEP module has no supported activation profile.
+The owned output components are RBS16464/HL-52 V1.0/BESTEP03VDC, a SEVEN-pixel WS2812B ring and the28BYJ48/ULN2003 kit. No physical qualification is inferred from purchase or compilation. Seven activation gates remain false; the immutable schema1 profile has record/revision0, unknown identities and false acceptance.
 
-## Identity and evidence states
+## Relay interface contracts
 
-|Field|Implemented profile ID / rule|
-|---|---|
-|Board|`Board::NanoM`;`Unknown` denies activation|
-|Relay|`RelayInterface::Grove103020132Lvc2t45`; HIGH-active outputs GPIO21/47|
-|Strip|`StripTiming::Ws2812bV6V15`; unknown or other revisions rejected; no universal WS2812 timing guess|
-|Shifter|`LevelShifter::Hct125NpnOe`; GPIO38 HIGH sinks/OE LOW, LOW disables buffer|
-|Motor|`MotorInterface::Uln2003FourPhase`; GPIO8/9/10/17 HIGH-active|
-|Qualification|Schema 1, nonzero revision/record, actual board ID, revocation flag and subsystem acceptance fields; default record 0/unknown identifiers/false acceptance|
+The selected Rbs16464NpnSink contract uses GPIO21/47 HIGH to activate an external NPN, which sinks the module input LOW. ControllerLOW leaves the transistor off and the qualified module input HIGH. It requires a separate qualified nominal3V relay supply, common ground,2.2k base/100k base-emitter biases and input pullups to the relay's OWN rail if required. Supply/input/flyback/reset/both-channel current remain unresolved. Never assume5V or Nano3V3 can power the module.
 
-Implemented means real sequencer/adapter code exists. Compiled means actual SDK code has build/link evidence. Hardware-enabled is a gate/configuration condition. Electrically qualified means documented physical acceptance. Commissioned adds measured mechanical/sensor operating configuration. Physical state is measured feedback. The first two do not establish the remaining four. API capability fields preserve these differences and retain Unknown physical feedback.
+Rbs16464DirectLow is a distinct conditional contract: controller HIGH is inactive, LOW requests activation. It requires an additional relayDirectLogicSafe acceptance flag for voltage/current/power-domain behavior. It is not selected wiring. Grove103020132Lvc2t45 remains an unowned fallback, not main inventory. Unknown IDs, mismatched interface or missing RBS supply/input/protection acceptance deny all GPIO operations.
 
-`include/commissioned_profile.h` returns an immutable default-denied record. There is no HTTP or NVS mutation path for it. Numeric motor travel/time/stopping data default 0; no plausible measurements are supplied. Native tests use explicitly fictional profiles only with spies. Compile-time activation contracts reject wrong boards, missing reviewed records and invalid schema; all existing seven gates remain false and existing strong output guards remain in place. Later activation requires an independently reviewed change, not one Boolean or a dashboard command.
+RelayDriver preloads BOTH inactive latches before either output mode. It maps logical commands through the exact interface, preserves independent channels/idempotence, and requests inactive levels on partial failures/disable/revoke. Last successful GPIO levels are tracked individually; an unsuccessful setup cannot fabricate a written LOW. Module input status is a COMMANDED derived level, not measured voltage. Contacts always remain Unknown without feedback.
 
-## Relay
+## RGB dimensions, timing and transport
 
-`RelayDriver` owns configuration validation, LOW preload before mode, independent channel/pair writes, idempotence, OFF, disable/revocation and partial-failure LOW attempts. Only Branch B with native 21/47 is accepted. `Outputs` is the production facade used by M2, not an inhibited placeholder. Requested/computed scenes, last successful GPIO levels, attempted transport, transport status and physical contacts are separate. Last GPIO is null before any attempted physical setup; physical contacts remain Unknown even after successful LOW. No contact-feedback hardware exists.
+rgb_contract.h is the single configuration source:7 pixels,21color bytes,168data symbols plus one reset/latch symbol. RgbJob bytes[21] and the actual RMT/Pulse arrays[169] are physically sized to the submission ring. Encoder functions additionally test reviewed15pixel/45byte/361symbol codec alternatives; those cannot enter the seven-pixel production worker. Invalid counts and mismatched length are rejected before writes/narrowing. Profile rgbPixels must match deployment, default0 denies.
 
-## RGB
+GRB/MSB-first encoding and `(channel*min(brightness,cap)+127)/255` rounding remain. Zero/OFF produces exactly21zero bytes. The known Ws2812bV6V15 profile means V6 datasheet revision1.5, NOT fifteen pixels. The purchased ring's silicon revision is unidentified. Matching Soldered BOMs say only WS2812B, so V6 is NOT assigned by inference. No new guessed timing profile was added. Unknown timing/identity/HCT power acceptance denies activation.
 
-`encodeFrame` validates signed 0..255 components and brightness, cap 0..255, exactly 15 pixels / 45 bytes and known timing before conversion. Uniform GRB/MSB-first output uses `(channel*min(brightness,cap)+127)/255`; OFF/zero brightness produces zeros. There is no gamma/effect/current-feedback abstraction. V6 V1.5 at 40 MHz uses 0 = (12 HIGH, 38 LOW), 1=(26 HIGH, 24 LOW), then 300 us LOW. These numbers come from the identified manufacturer revision, not qualification of the received strip. No other revision is silently accepted.
+Conditional V6 ticks at 40MHz remain0=(12HIGH,38LOW),1=(26HIGH,24LOW), reset300usLOW. Seven pixels have nominal210us data+300us latch=510us; the SDK adds25ns low tail to avoid a zero-duration terminator. Diagnostic timeout is ceiling(frame+latch milliseconds)+9ms scheduling allowance=10ms for7 pixels. This is policy, not measured responsiveness. The arbiter uses the same bound.
 
-`RgbDriver` keeps OE LOW while configuring inactive data and starting the worker, polls worker readiness, acquires a waveform lease and sends a zero frame before normal scenes. A bounded latest desired scene may replace pending intent, never the in-flight worker buffer. Normal updates are limited to 20 frames/s; OFF/shutdown are priority. Shutdown during an ON transfer completes that transfer then sends/latches zero before disabling OE. Qualification loss disables OE and aborts instead of driving an unsafe rail. OE Hi-Z does not erase latched pixels; failure may leave illumination retained and physical state stays Unknown.
+GPIO7/D4 is RMT data and GPIO38/D11 drives NPN-isolated HCT/OE. Initial zero/latch precedes scenes, one in-flight copied job and one latest desired scene preserve ownership, normal scenes are limited to 20fps and OFF/shutdown are prioritized. Terminal replies must match job/lease and carry completion time within the live operation window; old/future timestamps fault/quarantine. Failure never proves pixels dark. OE disable cannot erase latched LEDs.
 
-`EspRmt` exclusively owns IDF4.4.7 `driver/rmt.h`, TX channel 0, APB 80 MHz divider 2, one memory block, idle LOW, no carrier/loop. It uses fixed internal-DRAM 361-item storage and ISR refill. The final low-only latch uses nonzero RMT duration fields, not a zero-duration terminator. `rmt_write_items(...,false)` can wait on an internal semaphore, so only the dedicated worker calls it after zero-wait completion checks. No controller wait/uninstall/free occurs. An uncertain abort retains buffers for process lifetime and quarantines the lease. A 10 ms diagnostic deadline is policy, not a measured hard-real-time bound.
+Real EspRmt exclusively owns pinned IDF4.4.7 channel0/config/install/write/poll/abort in its worker. SDK locks never run in the controller loop. Buffers remain fixed internalDRAM and are never reused/freed under uncertain abort. The readiness-error path now polls actual quiescence rather than asserting it. HCT power-order/back-power remains an explicit electrical blocker; no software power-good sensor was invented.
 
-HCT125N translation remains physically blocked until strip identity, electrical behavior and independent-rail loss/back-power sequencing are qualified. No software power-good sensor is invented. Never wire a 5 V OE pullup directly to ESP32.
+## Motor, I2C and resource ownership
 
-## Motor
+The real ULN backend/FSM/planner, ordered owned-bit phases, STOP/endpoints/fault release, deadlines/budget/no catch-up and measured-profile denial remain. No physical homing from assumed direction. Exclusive async Wire retains the existing01/07/42/65/20 BH1750 protocol with completion timestamps, freshness/backoff and no unsafe hung-worker deletion. Current control time remains distinct from sensor evidence time.
 
-`MotorDriver` validates actual-board qualification, permutation, legal 0/1/3/2/6/4/12/8/9 masks, adjacency/direction, lease, step sequence/budget/deadline and minimum interval. All four latches preload LOW before modes. Outgoing bits clear before incoming bits set through write-one-to-clear/set registers; unowned GPIO bits are preserved. No catch-up/skipped phases are accepted. Zero/STOP/endpoints release; fault/invalid phase/permission loss clear outputs and latch fault. Core FSM/planner still implement raw-limit inhibition, debounce, freshness, reversal settling, timeout and no replay. Transport LOW is not proof of coil current decay or rotation.
+The loop owns Boot/Idle/Motion/Flash/Rgb/Quarantined grants. All manual/light/schedule/future-home paths use common permission before movement; storage reserves before enqueue; only exact terminal acknowledgment releases; expiry quarantines. ReservedSTOP stays first, durable schedules revalidate and never replay rejected occurrences. Existing network/authentication/Host/Origin/queue and safe restart behavior remain.
 
-Motor qualification includes wiring, phase order, direction, limit verification, mechanical/thermal/electrical acceptance, measured travel steps/time both ways, stopping margin/latency, safe/max step budget and interval/deadline. Defaults deny all motion. Idle release can permit backdrive; mechanics must be secured. Explicit core homing capability uses the same permission gate; the production profile leaves homing direction unconfigured and no boot/dashboard homing route is added.
-
-## Timestamp and worker rules
-
-Wire SDK calls occur only in `EspI2c`, not M6 owner/STOP/limit path. `AsyncBh1750` owns one token/generation/action, validates terminal timestamps, invalidates stale/failed data and waits for quiescence/backoff before retry. Unknown/hung workers are not forcibly deleted/unlocked. `CurtainLogic::ingestLight(now,acquiredAt,snapshot)` evaluates safety at current control time while retaining evidence age. A past completion cannot rewind a newer limit timestamp or become fresh on dequeue.
-
-The retained BH1750 protocol is **01, 07, 42, 65, 20** (Power On, Reset, MTreg 69, one-time high-resolution), 180 ms conversion. Earlier S2A prose claiming continuous 0x10 was inaccurate; the tested protocol is preserved.100 kHz/10 ms Wire timeout does not bound mutex waits or IDF error paths. A 25 ms owner deadline invalidates evidence without proving the worker stopped. Workers use depth-1 request/reply queues and 4096-byte stacks only when qualified physical gates permit startup; default-disabled startup creates neither worker.
+See [compatibility](actual-component-compatibility.md), [architecture](architecture.md), [validation](validation.md), [register](wiring-connections.md) and [commissioning](hardware-commissioning.md). Implemented/compiled/enabled/qualified/commissioned/physically confirmed remain separate states.

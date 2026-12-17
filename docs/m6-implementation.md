@@ -1,4 +1,4 @@
-# M6 current implementation - S2B
+# M6 current implementation - S2C
 
 M6 retains its existing FSM, Manual Open/Close/Stop, Automatic light hysteresis/dwell/cooldown, schedule semantics, raw endpoint inhibition, debounced qualification, freshness, faults, reversal settling, deadlines and step budget. A qualified endpoint is not an absolute encoder; unknown position remains Unknown after unverified motion/slip/release. There is no boot homing or new dashboard homing route.
 
@@ -11,3 +11,6 @@ BH1750 acquisition is asynchronous: the loop owns the existing protocol/qualific
 Limits remain NC COM-to GND, NC-to-GPIO13/14, 10k to 3.3 V, NO unused. Raw HIGH inhibits the relevant direction before 30 ms confirmation; 250 ms freshness/10 ms polling are engineering defaults, not measured stop guarantees. Open wire can resemble endpoint; short GND/welded NC hides actuation. The default profile leaves wiring, direction, mechanics, thermal acceptance and measured travel/stopping data absent. All three M6 gates remain false. Uncommissioned defaults do not permit normal movement or physical homing.
 
 Shared Wi-Fi/dashboard, SNTP, Berlin weekly schedules and durable claims are implemented. The storage/motion/RGB lease mechanism closes both resource race orderings while preserving claim-before-delivery and no replay. See [architecture](architecture.md), [contracts](production-drivers.md), [persistence](persistent-configuration.md), [validation](validation.md) and [commissioning](hardware-commissioning.md). Retained M6 cases cover inputs 34, planner 24, protocol 10, FSM/integration 47; new driver/async/arbitration tests supplement them. No physical test or calibration occurred.
+
+
+Actual switch model: CamdenBoss CSM40510F, short lever, SPDT, PCB terminals. COM/NO/NC names follow the manufacturer drawing; no numerical pad numbering is guessed. Proposed NC-to-GND / 10k pullup / active-HIGH endpoint behavior remains. Minimum low-current wetting reliability is not specified for its AgNi10 contacts and must be qualified. The owned 28BYJ-48/ULN2003 kit remains unmeasured; backend logic, resource leases and asynchronous acquisition are preserved. See the [actual-component matrix](actual-component-compatibility.md) and [pin register](wiring-connections.md).

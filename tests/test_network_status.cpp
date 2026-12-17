@@ -112,6 +112,9 @@ bool defaultHardwareAndUnavailableSensorsStayUnknown() {
     CHECK(!doc["m6"]["physical"]["transmission_attempted"].as<bool>());
     CHECK(doc["m2"]["physical"]["last_gpio1"].isNull() && doc["m2"]["physical"]["last_gpio2"].isNull());
     CHECK(!doc["m2"]["physical"]["relay_transport_success"].as<bool>());
+    CHECK(doc["m2"]["physical"]["rgb_pixels"].as<unsigned>()==7 && doc["m2"]["physical"]["rgb_payload_bytes"].as<unsigned>()==21);
+    CHECK(text(doc["m2"]["physical"]["relay_interface"],"rbs16464_npn_sink"));
+    CHECK(doc["m2"]["physical"]["module_input1_commanded"].isNull() && !doc["m2"]["physical"]["rgb_revision_qualified"].as<bool>());
     return true;
 }
 bool connectedAndDisconnectedNetworkStateAreDistinct() {
@@ -312,6 +315,9 @@ bool m6LogicalMotorNeverImpliesPhysicalMovement() {
     CHECK(!doc["m6"]["physical"]["transmission_attempted"].as<bool>());
     CHECK(doc["m2"]["physical"]["last_gpio1"].isNull() && doc["m2"]["physical"]["last_gpio2"].isNull());
     CHECK(!doc["m2"]["physical"]["relay_transport_success"].as<bool>());
+    CHECK(doc["m2"]["physical"]["rgb_pixels"].as<unsigned>()==7 && doc["m2"]["physical"]["rgb_payload_bytes"].as<unsigned>()==21);
+    CHECK(text(doc["m2"]["physical"]["relay_interface"],"rbs16464_npn_sink"));
+    CHECK(doc["m2"]["physical"]["module_input1_commanded"].isNull() && !doc["m2"]["physical"]["rgb_revision_qualified"].as<bool>());
     CHECK(!doc["system"]["hardware_ready"].as<bool>());
     return true;
 }

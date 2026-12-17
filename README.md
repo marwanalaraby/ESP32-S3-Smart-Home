@@ -2,7 +2,7 @@
 
 University Embedded System Architecture project, Berlin Winter 2026. A Waveshare ESP32-S3-Nano-M integrates E2 hallway lighting, M2 remote lighting and M6 curtains. [Requirements](docs/requirements.md) retain the official Project.pdf specification and the reported TA condition: **two physically independent HC-SR501 PIR sensors**.
 
-**Current stage: S2B production firmware implemented; physical activation disabled.** Real relay GPIO, WS2812B encoding/RMT and ULN2003 phase backends compile against the pinned target. Native tests exercise the actual production sequencers through transport spies. Electrical qualification, execution on the device and mechanical commissioning remain unverified. No connection, port probing, upload, sensor sampling or actuator operation occurred.
+**Current stage: S2C source submission candidate; physical activation disabled.** Real relay GPIO, WS2812B encoding/RMT and ULN2003 phase backends compile against the pinned target. Native tests exercise the actual production sequencers through transport spies. Electrical qualification, execution on the device and mechanical commissioning remain unverified. No connection, port probing, upload, sensor sampling or actuator operation occurred.
 
 ## Selected architecture
 
@@ -11,8 +11,8 @@ University Embedded System Architecture project, Berlin Winter 2026. A Waveshare
 | Controller | Nano-M SKU 26752; 16 MB QIO flash at 80 MHz, 8 MB octal PSRAM; native USB and native GPIO numbering. Actual unit remains unmeasured. |
 | E2 | Dedicated PIR on GPIO4/A3; GPIO5/D2 controls five white LEDs through an IRLML2502 MOSFET candidate and individual 330-ohm resistors; local warm-up, retrigger and configurable timeout. |
 | M2 | Independent PIR on GPIO6/D3; KY-018 on ADC1 GPIO1/A0; Manual/Automatic modes, RGB scenes, brightness and schedules. |
-| Relay | Proposed Seeed Grove 103020132 with SN74LVC2T45DCUR translation; GPIO21/47 HIGH requests activation, LOW requests deactivation. Replacement parts are not claimed purchased or instructor-approved. |
-| RGB | 15 pixels; GPIO7/D4 RMT data and GPIO38/D11 NPN-isolated HCT125N OE. Only the identified WS2812B-V6 V1.5 timing profile is implemented. Unknown strip identity and unresolved HCT power sequencing deny activation. |
+| Relay | Owned RBS16464 / HL-52 V1.0 / BESTEP03VDC through a conditional independent relay supply and external NPN sinks. GPIO21/47 HIGH requests activation; module IN becomes LOW. Supply/input/flyback qualification remains pending. Unpurchased Seeed/LVC is fallback only. |
+| RGB | Actual seven-pixel WS2812B ring: 21 bytes and 169 RMT symbols; GPIO7/D4 data, GPIO38/D11 NPN-isolated HCT OE. Silicon revision and HCT power-order remain unqualified. Explicit 15-pixel codec tests are alternative coverage only. |
 | M6 | BH1750 acquisition through an exclusive Wire worker; NC limits on GPIO13/14; ULN2003 outputs on GPIO8/9/10/17; common movement permission, qualified profiles, STOP/fault release and no boot homing. |
 | Shared | Authenticated local Wi-Fi/HTTP dashboard, SNTP, Europe/Berlin weekly schedules, durable occurrence claims and CRC journal. The application loop owns feature state. |
 
@@ -38,7 +38,7 @@ python tools/check_production_drivers.py --environment waveshare_nano_m
 
 The legacy environment is compilation-only. The driver compile target retains actual SDK transport methods for ELF inspection; its setup/loop never invoke the retained probe. Do not upload these images during software verification. Generated files stay ignored under `.pio/`.
 
-[Validation](docs/validation.md) records 964 native tests, 25 frontend tests, 34 browser checks and four successful builds. Native tests use an existing MSVC/GNU/Clang compiler and explicitly synthetic qualification with fakes. Browser checks use development-only Playwright Core and existing Edge/Chrome:
+[Validation](docs/validation.md) records 1,005 native tests, 25 frontend tests, 34 browser checks and four successful builds. Native tests use an existing MSVC/GNU/Clang compiler and explicitly synthetic qualification with fakes. Browser checks use development-only Playwright Core and existing Edge/Chrome:
 
 ```powershell
 node tools/test_dashboard_browser.mjs --playwright <installed-playwright-core-index.mjs> --out <review-output-directory>
@@ -52,10 +52,14 @@ Copy the empty `include/secrets.example.h` to ignored `include/secrets.h` only i
 
 All seven hardware gates remain false. The immutable `commissioned::profile()` has unknown identities, record 0 and no measured calibration. Dashboard requests and persisted user preferences cannot create qualification or restore movement permission. Compile-time contracts additionally reject activation without the actual Nano target and a reviewed record. No activation or homing bypass endpoint exists.
 
-The received nominal 3 V BESTEP module remains an unsupported conditional alternative. Do not substitute it for Branch B, feed it 5 V or assume the Nano regulator can power it. Keep loads low-voltage DC. PC USB and external supply positives must remain separate; HCT signal back-power remains unresolved. [Power](docs/power-distribution.md) and [inventory](docs/hardware-inventory.md) describe proposals rather than measured acceptance.
+The owned nominal 3 V BESTEP module now has explicit NPN-sink and separately qualified direct-low interface contracts. The selected NPN circuit preserves controller HIGH = ON. Do not feed the module 5 V or assume the Nano regulator can power it. Seeed/LVC parts are unowned alternatives. Keep loads low-voltage DC. PC USB and external supply positives must remain separate; HCT signal back-power remains unresolved. [Power](docs/power-distribution.md) and [inventory](docs/hardware-inventory.md) describe proposals rather than measured acceptance.
 
 ## Layout and next stages
 
 `src/features/` contains E2/M2/M6 controllers; `src/hardware/` contains transports, sequencers, profiles and resource handoff; `src/services/` owns time, scheduling and journal; `src/network/` owns bounded HTTP queues/snapshots; `web/`, `tests/` and `tools/` contain dashboard sources and verification.
 
-User-reported milestone: immediate source, a 5-10 page final report and native KiCad diagram; physical evaluation January 1-10, 2027. Permission to amend already submitted source remains unconfirmed. S2B changes the working/private repository, not a submitted university artifact. Next stages: independent review, electrical/BOM closure, KiCad, final report, consistency review and explicitly authorized submission.
+User-reported milestone: immediate source, a 5-10 page final report and native KiCad diagram; physical evaluation January 1-10, 2027. Permission to amend already submitted source remains unconfirmed. S2C prepares the working/private source candidate, not a submitted university artifact. Immediate handoffs are the corrected connection register and technical report summary. Create the native KiCad/readable PDF and 5-10 page university report, cross-check all three deliverables, then submit only on explicit instruction.
+
+## Actual components and submission handoff
+
+[Actual inventory](docs/hardware-inventory.md), [compatibility matrix](docs/actual-component-compatibility.md), [practical BOM](docs/bom.md) and [per-pin connection register](docs/wiring-connections.md) reflect the purchased seven-pixel ring, owned RBS relay, exact CamdenBoss switches and five white LEDs. All five owned LEDs are E2; two relay demonstration loads remain additional/borrowed. Run `python tools/check_actual_components.py` to check cross-file GPIO/component consistency. Ring substitution for the PDF's WS2812B strip still needs instructor/TA acceptance. Separate E2/M2 PIRs do not imply a documented blanket two-sensors-per-feature rule.

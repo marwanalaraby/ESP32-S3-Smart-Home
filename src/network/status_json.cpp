@@ -1,4 +1,5 @@
 #include "status_json.h"
+#include "m2_hardware_config.h"
 
 #include <ArduinoJson.h>
 #include <cmath>
@@ -81,8 +82,21 @@ std::size_t StatusEncoder::encode(const Snapshot& s, char* output, std::size_t c
     p["qualified"]=s.lightingOutput.qualified;
     p["relay_transport"]=hardware::stateName(s.lightingOutput.relayTransport);
     p["strip_transport"]=hardware::stateName(s.lightingOutput.stripTransport);
-    if(s.lightingOutput.relayWriteAttempted){p["last_gpio1"]=s.lightingOutput.relay1LastWritten;p["last_gpio2"]=s.lightingOutput.relay2LastWritten;}
-    else {p["last_gpio1"]=nullptr;p["last_gpio2"]=nullptr;}
+    if(s.lightingOutput.relay1LevelKnown) {
+        p["last_gpio1"]=s.lightingOutput.relay1LastWritten;
+        p["module_input1_commanded"]=s.lightingOutput.moduleInput1Commanded;
+    } else {p["last_gpio1"]=nullptr;p["module_input1_commanded"]=nullptr;}
+    if(s.lightingOutput.relay2LevelKnown) {
+        p["last_gpio2"]=s.lightingOutput.relay2LastWritten;
+        p["module_input2_commanded"]=s.lightingOutput.moduleInput2Commanded;
+    } else {p["last_gpio2"]=nullptr;p["module_input2_commanded"]=nullptr;}
+    p["relay_component"]="rbs16464_hl52_3v";
+    p["relay_interface"]=hardware::relayInterfaceName(m2_hardware_config::kRelayInterface);
+    p["rgb_component"]="ws2812b_ring_7";
+    p["rgb_pixels"]=hardware::kPixels;
+    p["rgb_payload_bytes"]=hardware::kFrameBytes;
+    p["rgb_symbols"]=hardware::kSymbols;
+    p["rgb_revision_qualified"]=s.lightingOutput.stripQualified;
     p["relay_transport_success"]=s.lightingOutput.relayTransport==hardware::DriverState::Ready && s.lightingOutput.relayWriteAttempted;
     p["strip_transmission_attempted"]=s.lightingOutput.stripWriteAttempted;
     p["transmission_attempted"]=s.lightingOutput.outputTransmissionAttempted;

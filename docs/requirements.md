@@ -1,12 +1,12 @@
-# Current requirements status - S2B
+# Current requirements status - S2C
 
-Project.pdf remains the university authority. Pages 1-2 specify the ESP32-S3 platform, teams of 4-5, one easy and two medium features, distinct main sensors and one shared Git repository. Page 3 describes E2 motion-triggered lighting with configurable timeout. Page 4 describes M2 PIR/LDR, relay/RGB, dashboard, modes and schedules, and M6 BH1750, limits, stepper, light/time/dashboard control. Page 9 requires commented source/README, native Fritzing or KiCad wiring, a 5-10 page report, a working prototype and live questions. The TA additionally requires two physically separate PIR sensors for E2 and M2.
+Project.pdf remains authoritative. Common platform and selected E2/M2/M6 requirements, deliverables and grading remain in the retained matrix below. S2C implements actual seven-pixel RGB sizing and owned RBS relay interface contracts while preserving all feature/network/time/schedule/persistence/safety implementations. All physical gates and defaults deny activation; no physical feature acceptance is claimed.
 
-Current software implements the three controllers, networking/dashboard, trusted time, scheduling, persistence and real relay/RGB/motor backends. S2B adds the 16-signal map, resource leases and asynchronous Wire/RMT workers. All hardware gates remain false and commissioning defaults deny activation. Software verification does not establish physical feature acceptance. See [production contracts](production-drivers.md), [architecture](architecture.md) and [validation](validation.md).
+PDF p4 says WS2812B strip. Seven-pixel ring substitution needs instructor/TA acceptance; no approval is invented. PDF p3 lists one HC-SR501 for E2 and says easy features use one or two sensors. It does not impose a blanket two-sensors-per-feature rule. The reported TA condition is TWO physically separate PIRs between E2/M2, supported by the purchased inventory and distinct GPIO4/6 paths. Any additional administrative rule remains unconfirmed; no extra sensor is added.
 
-Branch B relay translation, isolated RGB OE on GPIO38 and five-LED E2 are engineering selections authorized for software development. They are not claims of purchase, electrical qualification or instructor acceptance of component changes. The user reports physical evaluation January 1-10, 2027 and immediate source/report/KiCad deliverables. Permission to amend a submitted source artifact remains unconfirmed. Final report, diagram and submission packaging remain later stages.
+Official submission date is December17,2026; PDF evaluation date December18 is retained as provenance. The user reports a later instructor-approved physical evaluation period. Prepare today's source candidate and the immediate KiCad/report handoffs, keeping actual permission to amend already submitted artifacts distinct. Final report remains5-10pages; native wiring and commented shared Git source/README are mandatory. Grading remains15/20/20features,15integration/UI,10source,10documentation/wiring,10demo/teamwork; no marks are predicted.
 
-Evaluation weights remain: E2 15%, M2 20%, M6 20%, integration/UI 15%, source 10%, documentation/wiring 10%, demo/teamwork 10%. No marks are awarded or predicted here.
+See [actual components](actual-component-compatibility.md), [BOM](bom.md), [pin register](wiring-connections.md), [driver contracts](production-drivers.md) and [validation](validation.md).
 
 ## Historical requirement matrix and round records
 

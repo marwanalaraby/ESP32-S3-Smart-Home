@@ -1,5 +1,3 @@
-# M2 lighting module
+# M2 lighting
 
-Current S2B code: independent PIR/LDR controller and sensor adapter, real Branch B relay GPIO backend, real 45-byte WS2812B codec/RMT worker, and GPIO38 isolated OE sequencing. Physical activation remains false and qualification unknown. Requested/computed/last-written/transport/physical states are separate; without feedback, physical is Unknown.
-
-Networking, dashboard, SNTP, Berlin weekly schedules and persistent configuration are implemented in shared services. [Current M2 documentation](../../../docs/m2-implementation.md) and [driver contracts](../../../docs/production-drivers.md) describe ownership, profiles and remaining electrical blockers. Earlier round records describing these services/drivers as deferred are historical. No physical circuit test occurred.
+Actual S2C hardware: independent PIR/LDR, owned RBS16464 relay through conditional NPN sinks and a seven-pixel WS2812B ring (21 bytes / 169 symbols). Real GPIO/RMT sequencers are integrated; qualified physical gates remain false. Exact relay supply/input and ring/HCT power-order qualification remain pending. See [M2 implementation](../../../docs/m2-implementation.md), [contracts](../../../docs/production-drivers.md) and [actual BOM](../../../docs/bom.md). Legacy strip API names refer to the ring; shared networking/time/scheduling/persistence are implemented.

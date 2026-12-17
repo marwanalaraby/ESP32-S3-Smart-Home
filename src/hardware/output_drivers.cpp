@@ -1,40 +1,48 @@
 #include "output_drivers.h"
 #include <cstring>
-
 namespace hardware {
 bool RelayDriver::begin(GpioTransport *io, const RelayConfig &c, bool gate,
                         const Qualification &q) {
     if (initialized_) {
         disable();
         return false;
-    } // A failed/repeated init cannot rearm.
+    }
     io_ = io;
     config_ = c;
-    attempted_ = false;
-    qualified_ = false;
+    attempted_ = qualified_ = false;
     state_ = gate ? DriverState::Unqualified : DriverState::Disabled;
     if (!gate)
         return false;
     if (!q.relayReady() || c.board != Board::NanoM || c.interface != q.relay || c.pin1 != 21 ||
         c.pin2 != 47 || !io_)
         return false;
-    qualified_ = true;
-    attempted_ = true;
-    // Track partial setup so an error still attempts both inactive writes.
-    initialized_ = true;
-    if (!io_->preload(c.pin1, false) || !io_->preload(c.pin2, false) || !io_->output(c.pin1) ||
-        !io_->output(c.pin2))
+    qualified_ = initialized_ = attempted_ = true;
+    const bool off = relayOffLevel(c.interface);
+    // Both inactive latches must be established before either output mode.
+    if (!io_->preload(c.pin1, off))
         return fail();
-    levels_[0] = levels_[1] = false;
+    levels_[0] = off;
+    known_[0] = true;
+    if (!io_->preload(c.pin2, off))
+        return fail();
+    levels_[1] = off;
+    known_[1] = true;
+    if (!io_->output(c.pin1) || !io_->output(c.pin2))
+        return fail();
     state_ = DriverState::Ready;
     return true;
 }
 bool RelayDriver::fail() {
     if (io_ && initialized_) {
-        if (io_->write(config_.pin1, false))
-            levels_[0] = false;
-        if (io_->write(config_.pin2, false))
-            levels_[1] = false;
+        const bool off = relayOffLevel(config_.interface);
+        if (io_->write(config_.pin1, off)) {
+            levels_[0] = off;
+            known_[0] = true;
+        }
+        if (io_->write(config_.pin2, off)) {
+            levels_[1] = off;
+            known_[1] = true;
+        }
     }
     state_ = DriverState::Fault;
     qualified_ = false;
@@ -43,22 +51,25 @@ bool RelayDriver::fail() {
 bool RelayDriver::channel(int channel, int on) {
     if (channel < 0 || channel > 1 || on < 0 || on > 1)
         return false;
-    return apply(channel == 0 ? on : (levels_[0] ? 1 : 0),
-                 channel == 1 ? on : (levels_[1] ? 1 : 0));
+    const bool off = relayOffLevel(config_.interface);
+    return apply(channel == 0 ? on : (levels_[0] != off ? 1 : 0),
+                 channel == 1 ? on : (levels_[1] != off ? 1 : 0));
 }
 bool RelayDriver::apply(int first, int second) {
     if (first < 0 || first > 1 || second < 0 || second > 1)
         return false;
     if (!qualified_ || state_ != DriverState::Ready)
         return false;
-    const bool values[2] = {first != 0, second != 0};
+    const bool off = relayOffLevel(config_.interface);
+    const bool levels[2] = {first ? !off : off, second ? !off : off};
     for (unsigned i = 0; i < 2; ++i) {
-        if (values[i] == levels_[i])
+        if (known_[i] && levels[i] == levels_[i])
             continue;
         attempted_ = true;
-        if (!io_->write(i ? config_.pin2 : config_.pin1, values[i]))
+        if (!io_->write(i ? config_.pin2 : config_.pin1, levels[i]))
             return fail();
-        levels_[i] = values[i];
+        levels_[i] = levels[i];
+        known_[i] = true;
     }
     return true;
 }
@@ -68,10 +79,18 @@ bool RelayDriver::disable() {
         return true;
     }
     attempted_ = true;
-    const bool a = io_->write(config_.pin1, false), b = io_->write(config_.pin2, false);
+    const bool off = relayOffLevel(config_.interface);
+    const bool a = io_->write(config_.pin1, off), b = io_->write(config_.pin2, off);
+    if (a) {
+        levels_[0] = off;
+        known_[0] = true;
+    }
+    if (b) {
+        levels_[1] = off;
+        known_[1] = true;
+    }
     if (!a || !b)
         return fail();
-    levels_[0] = levels_[1] = false;
     qualified_ = false;
     state_ = DriverState::Disabled;
     return true;
@@ -79,32 +98,34 @@ bool RelayDriver::disable() {
 
 bool encodeFrame(const Scene &s, unsigned cap, StripTiming timing, std::uint8_t *out,
                  std::size_t length) {
-    if (!out || length != kFrameBytes || s.pixels != 15 || timing != StripTiming::Ws2812bV6V15 ||
-        cap > 255 || s.red < 0 || s.red > 255 || s.green < 0 || s.green > 255 || s.blue < 0 ||
-        s.blue > 255 || s.brightness < 0 || s.brightness > 255)
+    if (!out || !rgb::reviewedPixels(static_cast<std::size_t>(s.pixels)) ||
+        length != rgb::bytesFor(static_cast<std::size_t>(s.pixels)) ||
+        timing != StripTiming::Ws2812bV6V15 || cap > 255 || s.red < 0 || s.red > 255 ||
+        s.green < 0 || s.green > 255 || s.blue < 0 || s.blue > 255 || s.brightness < 0 ||
+        s.brightness > 255)
         return false;
     const unsigned brightness =
         s.on ? (static_cast<unsigned>(s.brightness) < cap ? static_cast<unsigned>(s.brightness)
                                                           : cap)
              : 0U;
     const int colors[3] = {s.green, s.red, s.blue};
-    for (std::size_t i = 0; i < kFrameBytes; ++i)
+    for (std::size_t i = 0; i < length; ++i)
         out[i] = static_cast<std::uint8_t>(
             (static_cast<unsigned>(colors[i % 3]) * brightness + 127U) / 255U);
     return true;
 }
 bool encodePulses(const std::uint8_t *frame, std::size_t length, StripTiming timing, Pulse *out,
                   std::size_t count) {
-    if (!frame || !out || length != kFrameBytes || count != kSymbols ||
-        timing != StripTiming::Ws2812bV6V15)
+    if (!frame || !out || !rgb::reviewedPixels(length / 3) || length % 3 ||
+        count != length * 8 + 1 || timing != StripTiming::Ws2812bV6V15)
         return false;
-    for (std::size_t i = 0; i < 360; ++i) {
+    for (std::size_t i = 0; i < length * 8; ++i) {
         const bool one = (frame[i / 8] & (1U << (7U - static_cast<unsigned>(i % 8)))) != 0;
         out[i].high = one ? 26 : 12;
         out[i].low = one ? 24 : 38;
     }
-    out[360].high = 0;
-    out[360].low = 12000; // 300us LOW at25ns/tick.
+    out[length * 8].high = 0;
+    out[length * 8].low = 12000; // 300us LOW at25ns/tick.
     return true;
 }
 bool RgbDriver::begin(GpioTransport *io, RmtTransport *tx, ResourceArbiter *a, const RgbConfig &c,
@@ -120,8 +141,8 @@ bool RgbDriver::begin(GpioTransport *io, RmtTransport *tx, ResourceArbiter *a, c
     state_ = gate ? DriverState::Unqualified : DriverState::Disabled;
     if (!gate)
         return false;
-    if (!q.stripReady() || c.board != Board::NanoM || c.data != 7 || c.enable != 38 || !io || !tx ||
-        !a)
+    if (!q.stripReady() || q.rgbPixels != kPixels || c.board != Board::NanoM || c.data != 7 ||
+        c.enable != 38 || !io || !tx || !a)
         return false;
     qualified_ = true;
     cap_ = q.brightnessCap;
@@ -155,7 +176,7 @@ void RgbDriver::fault() {
 }
 bool RgbDriver::request(const Scene &scene) {
     std::uint8_t checked[kFrameBytes];
-    if (!qualified_ || shuttingDown_ ||
+    if (!qualified_ || shuttingDown_ || scene.pixels != static_cast<int>(kPixels) ||
         !encodeFrame(scene, cap_, timing_, checked, sizeof(checked)))
         return false;
     // One bounded latest intent. OFF supersedes a pending ON; no in-flight reuse.
@@ -215,7 +236,9 @@ void RgbDriver::poll(std::uint32_t now) {
     if (transport_->take(reply) && inFlight_ && reply.id == active_.id &&
         reply.lease == active_.lease) {
         if (!reply.success || !reply.quiescent ||
-            static_cast<std::uint32_t>(now - lastSend_) >= 10 ||
+            static_cast<std::uint32_t>(now - lastSend_) >= rgb::kDeadlineMs ||
+            static_cast<std::uint32_t>(reply.completedAt - lastSend_) >= rgb::kDeadlineMs ||
+            static_cast<std::uint32_t>(now - reply.completedAt) >= rgb::kDeadlineMs ||
             !arbiter_->complete(reply.lease, reply.quiescent)) {
             fault();
             return;
@@ -244,7 +267,7 @@ void RgbDriver::poll(std::uint32_t now) {
         state_ = DriverState::Ready;
     }
     if (inFlight_) {
-        if (static_cast<std::uint32_t>(now - lastSend_) >= 10)
+        if (static_cast<std::uint32_t>(now - lastSend_) >= rgb::kDeadlineMs)
             fault();
         return;
     }

@@ -109,6 +109,17 @@ await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({ executablePath: browserPath, headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1100 }, reducedMotion: 'reduce' });
+async function captureEvidence(filename, fullPage = true) {
+  // Test artifact annotation only; never included in the embedded dashboard.
+  await page.evaluate(() => {
+    const banner = document.createElement('div'); banner.id = 's2c-evidence';
+    banner.textContent = 'SIMULATED API / NO PHYSICAL ESP32';
+    banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483647;padding:10px;background:#312e81;color:white;font:bold 13px sans-serif;text-align:center;pointer-events:none';
+    document.body.appendChild(banner);
+  });
+  try { await page.screenshot({ path: path.join(output, filename), fullPage }); }
+  finally { await page.locator('#s2c-evidence').evaluate(element => element.remove()); }
+}
 const errors = [];
 const externalRequests = [];
 page.on('pageerror', error => errors.push(error.message));
@@ -306,7 +317,7 @@ try {
       await page.waitForTimeout(150);
       const size = await page.evaluate(() => ({ full: document.documentElement.scrollWidth, viewport: document.documentElement.clientWidth }));
       assert.ok(size.full <= size.viewport, `${name} overflow: ${size.full} > ${size.viewport}`);
-      await page.screenshot({ path: path.join(output, `dashboard-simulated-${name}.png`), fullPage: true });
+      await captureEvidence(`dashboard-simulated-${name}.png`);
     }
     await page.locator('#stop-button').focus();
     assert.equal(await page.locator('#stop-button').evaluate(button => document.activeElement === button), true);
@@ -433,7 +444,7 @@ try {
       await page.setViewportSize({ width, height }); await page.waitForTimeout(100);
       const size = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
       assert.ok(size[0] <= size[1], `${name} services overflow`);
-      await page.screenshot({ path: path.join(output, `round6-services-${name}.png`), fullPage: true });
+      await captureEvidence(`schedules-settings-simulated-${name}.png`);
     }
     await page.locator('#setting-e2-timeout').focus();
     assert.equal(await page.locator('#setting-e2-timeout').evaluate(el => document.activeElement === el), true);
@@ -457,6 +468,15 @@ try {
     assert.deepEqual(externalRequests, []);
     assert.deepEqual(errors, []);
   });
+  // Neutral report views use the same production UI/synthetic server after checks.
+  fixture.status = makeStatus(); fixture.services = makeServices();
+  fixture.getFailure = fixture.serviceWriteFailure = fixture.serviceUnauthorized = false;
+  await page.setViewportSize({ width: 1440, height: 1250 });
+  await page.goto(origin); await connect();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await captureEvidence('report-overview-simulated.png', false);
+  await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; window.scrollTo(0, 0); });
+  await captureEvidence('report-schedules-settings-simulated.png', true);
   console.log(`Browser checks: ${passed} passed, 0 failed. Screenshots: ${output}`);
 } finally {
   await browser.close();

@@ -20,6 +20,8 @@ struct OutputStatus {
     bool relayDriverCompiled, stripDriverCompiled, qualified;
     bool relay1LastWritten, relay2LastWritten;
     bool relayWriteAttempted, stripWriteAttempted;
+    bool relay1LevelKnown, relay2LevelKnown, moduleInput1Commanded, moduleInput2Commanded;
+    bool stripQualified;
     hardware::DriverState relayTransport, stripTransport;
 };
 

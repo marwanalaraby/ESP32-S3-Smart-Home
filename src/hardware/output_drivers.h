@@ -51,6 +51,11 @@ class RelayDriver {
     bool attempted() const { return attempted_; }
     bool initialized() const { return initialized_; }
     bool lastLevel(unsigned channel) const { return channel < 2 ? levels_[channel] : false; }
+    bool levelKnown(unsigned channel) const { return channel < 2 && known_[channel]; }
+    bool moduleInputLevel(unsigned channel) const {
+        return config_.interface == RelayInterface::Rbs16464NpnSink ? !lastLevel(channel)
+                                                                    : lastLevel(channel);
+    }
     bool physicalKnown() const { return false; }
 
   private:
@@ -59,12 +64,13 @@ class RelayDriver {
     RelayConfig config_;
     DriverState state_ = DriverState::Disabled;
     bool initialized_ = false, attempted_ = false, qualified_ = false;
-    bool levels_[2] = {false, false};
+    bool levels_[2] = {false, false}, known_[2] = {false, false};
 };
 
-constexpr std::size_t kPixels = 15, kFrameBytes = 45, kSymbols = 361;
+constexpr std::size_t kPixels = rgb::kConfiguredPixels;
+constexpr std::size_t kFrameBytes = rgb::bytesFor(kPixels), kSymbols = rgb::symbolsFor(kPixels);
 struct Scene {
-    int red = 0, green = 0, blue = 0, brightness = 0, pixels = 15;
+    int red = 0, green = 0, blue = 0, brightness = 0, pixels = static_cast<int>(kPixels);
     bool on = false;
 };
 struct Pulse {

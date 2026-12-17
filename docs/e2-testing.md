@@ -1,8 +1,9 @@
-## S2B E2 electrical contract
+## S2C five-owned-LED allocation
 
-The 22 E2 logic cases and default-disabled adapter tests remain. GPIO5 HIGH controls five LEDs through an IRLML2502 candidate with a 330-ohm gate resistor and 100k pulldown; each LED has its own 330-ohm resistor. Hardware I/O additionally requires immutable PIR/LED qualification. All gates and default qualification deny activation. Networking and persistent timeout settings are implemented. No physical LED/PIR test occurred.
+All five purchased white LEDs are allocated once to E2 with five individual owned330-ohm resistors and an additional logic-level MOSFET/adapter. The MOSFET is not owned. Two relay demonstration loads are separate additions. E2 logic/local operation, timeout and seven-gate/default-denied behavior are preserved; no electrical LED/PIR test occurred.
 
 ## Retained design details / historical round evidence
+
 
 
 # E2 implementation and software test record

@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include "rgb_contract.h"
 
 namespace hardware {
 enum class Resource : std::uint8_t { Boot, Idle, Motion, Flash, Rgb, Quarantined };
@@ -73,7 +74,7 @@ class ResourceArbiter : public MovementPermission {
         if (!begun_)
             return;
         const auto kind = current_.kind;
-        const std::uint32_t bound = kind == Resource::Rgb ? 10U : 2000U;
+        const std::uint32_t bound = kind == Resource::Rgb ? rgb::kDeadlineMs : 2000U;
         if ((kind == Resource::Boot || kind == Resource::Flash || kind == Resource::Rgb) &&
             static_cast<std::uint32_t>(now - since_) >= bound)
             quarantine();

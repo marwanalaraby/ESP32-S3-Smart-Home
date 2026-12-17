@@ -1,26 +1,25 @@
-# S2B software verification
+# S2C software verification
 
-Starting commit: `16bf0d7671d08104cf2bac91a350745b71db0621`, initially clean, private and synchronized. Before implementation, the baseline passed: 526 native tests, 25 frontend tests, 34 browser checks, three firmware builds and board/GPIO/embedded-asset checks.
+Starting S2B baseline was rerun before changes:964 native tests,25 frontend tests,34 browser checks, four firmware builds and board/GPIO/assets/production-symbol checks passed. Seven gates were false and the private repository was clean/synchronized at 801a06b72540e652be6118f751cf45e6f04f3136.
 
-Final results: **964 native tests, 25 frontend tests, 34 browser checks and four successful firmware builds**. The original 526 native cases remain. Intentional updates inject explicit movement permission into logical test fixtures, assert the newly implemented capabilities and extend the GPIO allocation to 16 signals. New tests exercise real production sequencers, asynchronous acquisition and resource arbitration. Existing assertions were not removed to hide failures.
+Current S2C suite passes1,005 native tests (964 retained+41 additional actual-component/audit cases),25 frontend tests and34 browser checks. Four target builds pass. Native compiler warnings are errors. Existing fifteen-pixel codec cases explicitly set15 pixels and remain alternative coverage; production jobs are21 bytes/169 symbols. Default-disabled adapters still perform zero GPIO/ADC/Wire/RMT calls.
 
 ```powershell
 python tools/run_host_tests.py
 node --test tests/frontend.test.mjs
-node tools/test_dashboard_browser.mjs --playwright <installed-index.mjs> --out <external-review-output>
+node tools/test_dashboard_browser.mjs --playwright <existing-index.mjs> --out <external-evidence>
 python -m platformio run -e waveshare_nano_m
 python -m platformio run -e waveshare_nano_diagnostics
 python -m platformio run -e waveshare_n8r8
 python -m platformio run -e waveshare_driver_compile
 python tools/check_board_config.py
 python tools/check_gpio_map.py
+python tools/check_actual_components.py
 python tools/check_web_assets.py
 python tools/check_production_drivers.py
 python tools/check_production_drivers.py --environment waveshare_nano_m
 ```
 
-The external S2B review package contains exact commands, exit codes, complete logs and resource summaries. The driver compile target retains an unused probe and the actual SDK implementations. ELF checks require linked relay/RGB/motor methods, Wire/RMT workers, masked GPIO operations, SDK transmission symbols and internal-DRAM RMT storage. Negative compile probes reject the wrong board, missing record and wrong schema. Runtime profiles enforce interface, timing and mechanical qualification. All seven hardware gates remain false.
+The external S2C package records exact commands, exit codes, build resource usage and candidate-source archive integrity. ELF checks retain actual SDK methods/internal-DRAM buffers and compile activation-rejection probes. Cross-file checks compare purchased inventory, firmware contract and wiring/GPIO/net records. SDK/FreeRTOS tasks themselves are compiled/reviewed rather than executed natively.
 
-The board checker passes with an isolated custom Core directory pointing to the existing installed packages. No installation was moved/deleted. It checks actual image headers, partitions and the no-autoformat NVS guard. GPIO validation checks 16 unique native signals and separate PIRs; asset validation checks four embedded gzip assets. Versions remain pinned.
-
-Native fakes do not execute ESP-IDF tasks, radio, NVS or real GPIO. Browser API responses are synthetic. These checks establish software state, codec, lease and transport sequencing; they do not measure contacts, pixels, coil current, rotation, stopping distance, waveforms, cache-stall latency or stack/heap watermarks. No hardware execution or physical qualification occurred.
+Browser screenshots are actual captures of production UI served against a simulated localhost API, visibly labelled SIMULATED API / NO PHYSICAL ESP32. Fixture values are not physical measurements. No hardware connection, port probing, upload, sampling, energization or demonstrated prototype is claimed. Waveforms, current, contacts, pixels, motion, mechanics, STOP/cache/worker latency and heap/stack watermarks remain physical qualification work.

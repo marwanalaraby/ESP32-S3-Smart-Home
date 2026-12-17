@@ -24,8 +24,8 @@ void ready(hardware::ResourceArbiter &a) {
     a.begin(1, 0);
     a.bootComplete(1, true);
 }
-bool zero(const std::uint8_t *v) {
-    for (unsigned i = 0; i < 45; ++i)
+bool zero(const std::uint8_t *v, unsigned bytes = hardware::kFrameBytes) {
+    for (unsigned i = 0; i < bytes; ++i)
         if (v[i])
             return false;
     return true;
@@ -170,6 +170,7 @@ int main() {
     }
     std::uint8_t frame[45] = {};
     Scene scene;
+    scene.pixels = 15; // Explicit retained alternative codec coverage.
     scene.on = true;
     scene.red = 255;
     scene.green = 128;
@@ -191,7 +192,7 @@ int main() {
     check(frame[0] == 64 && frame[44] == 64, "reviewed cap applies uniformly to all-white frame");
     scene.on = false;
     encodeFrame(scene, 255, q.timing, frame, 45);
-    check(zero(frame), "strip OFF forces a zero frame independent of color");
+    check(zero(frame, 45), "strip OFF forces a zero frame independent of color");
     scene.on = true;
     for (unsigned which = 0; which < 8; ++which) {
         auto bad = scene;
@@ -230,6 +231,7 @@ int main() {
               !encodePulses(frame, 45, StripTiming::Unknown, pulses, 361) &&
               !encodePulses(frame, 45, q.timing, pulses, 360),
           "pulse encoding enforces exact revision and fixed buffer bounds");
+    scene.pixels = static_cast<int>(kPixels); // Actual production ring from here onwards.
     {
         GpioFake io;
         RmtFake tx;
@@ -538,6 +540,194 @@ int main() {
         check(d.apply(c, &a, 0) && (io.bank & MotorDriver::ownedMask()) == (1U << 10),
               "reviewed phase permutation drives the specified physical winding only");
     }
+
+    static_assert(kPixels == 7 && kFrameBytes == 21 && kSymbols == 169, "Actual ring contract");
+    {
+        std::uint8_t guarded[23];
+        std::memset(guarded, 0xa5, sizeof(guarded));
+        Scene ring;
+        ring.on = true;
+        ring.red = 255;
+        ring.green = 128;
+        ring.blue = 1;
+        ring.brightness = 255;
+        check(encodeFrame(ring, 255, q.timing, guarded + 1, 21) && guarded[1] == 128 &&
+                  guarded[2] == 255 && guarded[3] == 1 && guarded[21] == 1 && guarded[0] == 0xa5 &&
+                  guarded[22] == 0xa5,
+              "seven-pixel exact21-byte GRB frame preserves both buffer canaries");
+        for (int b : std::vector<int>({0, 1, 128, 255})) {
+            ring.brightness = b;
+            encodeFrame(ring, 255, q.timing, guarded + 1, 21);
+            check(guarded[1] == (128U * static_cast<unsigned>(b) + 127U) / 255U && guarded[2] == b,
+                  "seven-pixel brightness boundary " + std::to_string(b));
+        }
+        ring.red = ring.green = ring.blue = 255;
+        ring.brightness = 255;
+        encodeFrame(ring, 32, q.timing, guarded + 1, 21);
+        check(guarded[1] == 32 && guarded[21] == 32,
+              "seven-pixel all-white cap reaches final color byte");
+        ring.on = false;
+        encodeFrame(ring, 255, q.timing, guarded + 1, 21);
+        check(zero(guarded + 1) && guarded[0] == 0xa5 && guarded[22] == 0xa5,
+              "seven-pixel all-off payload remains exactly21 bytes");
+        for (int count : std::vector<int>({-1, 0, 1, 6, 8, 14, 16, 256})) {
+            ring.pixels = count;
+            check(!encodeFrame(ring, 255, q.timing, guarded + 1, 21),
+                  "unreviewed pixel count rejected before sizing " + std::to_string(count));
+        }
+        ring.pixels = 7;
+        check(!encodeFrame(ring, 255, q.timing, guarded + 1, 20) &&
+                  !encodeFrame(ring, 255, q.timing, guarded + 1, 22) &&
+                  !encodeFrame(ring, 255, q.timing, guarded + 1, 45),
+              "seven-pixel codec rejects short,long and former45-byte payloads");
+        Pulse protectedPulses[171];
+        for (auto &x : protectedPulses) {
+            x.high = 0xaaaa;
+            x.low = 0x5555;
+        }
+        guarded[1] = 0x80;
+        check(encodePulses(guarded + 1, 21, q.timing, protectedPulses + 1, 169) &&
+                  protectedPulses[1].high == 26 && protectedPulses[2].high == 12 &&
+                  protectedPulses[169].high == 0 && protectedPulses[169].low == 12000 &&
+                  protectedPulses[0].high == 0xaaaa && protectedPulses[170].low == 0x5555,
+              "seven-pixel168 data symbols plus latch preserve symbol buffer canaries");
+        check(!encodePulses(guarded + 1, 21, q.timing, protectedPulses + 1, 168) &&
+                  !encodePulses(guarded + 1, 21, q.timing, protectedPulses + 1, 170),
+              "RMT count must match reviewed payload exactly");
+        check(rgb::wireUs(7) == 510 && rgb::wireUs(15) == 750 && rgb::deadlineMs(7) == 10 &&
+                  rgb::bytesFor(8) == 0 && rgb::symbolsFor(8) == 0 && sizeof(RgbJob().bytes) == 21,
+              "payload,symbol and diagnostic deadline derive from reviewed pixel count");
+    }
+    for (unsigned pixels : std::vector<unsigned>({0, 8, 15})) {
+        GpioFake io;
+        RmtFake tx;
+        ResourceArbiter a;
+        ready(a);
+        RgbDriver d;
+        auto bad = q;
+        bad.rgbPixels = static_cast<std::uint8_t>(pixels);
+        check(!d.begin(&io, &tx, &a, rgbConfig(), true, bad, 0) && io.events.empty() && !tx.begins,
+              "qualification count must match actual deployment ring " + std::to_string(pixels));
+    }
+    {
+        GpioFake io;
+        RmtFake tx;
+        ResourceArbiter a;
+        ready(a);
+        RgbDriver d;
+        auto bad = q;
+        bad.timing = StripTiming::Unknown;
+        check(!d.begin(&io, &tx, &a, rgbConfig(), true, bad, 0) && io.events.empty() && !tx.begins,
+              "known seven-pixel quantity never manufactures chip revision qualification");
+    }
+    {
+        GpioFake io;
+        RmtFake tx;
+        ResourceArbiter a;
+        ready(a);
+        RgbDriver d;
+        d.begin(&io, &tx, &a, rgbConfig(), true, q, 0);
+        d.poll(0);
+        check(tx.submits == 1 && sizeof(tx.job.bytes) == 21 && zero(tx.job.bytes),
+              "production initial all-off job contains only21 bytes");
+        auto alternative = scene;
+        alternative.pixels = 15;
+        check(!d.request(alternative),
+              "production owner rejects alternative count even though bounded codec supports it");
+    }
+    for (unsigned which = 0; which < 4; ++which) {
+        GpioFake io;
+        RelayDriver d;
+        auto owned = q;
+        owned.relay = RelayInterface::Rbs16464NpnSink;
+        owned.relaySupply = owned.relayInput = owned.relayProtection = true;
+        if (which == 0)
+            owned.relaySupply = false;
+        if (which == 1)
+            owned.relayInput = false;
+        if (which == 2)
+            owned.relayProtection = false;
+        if (which == 3)
+            owned.revoked = true;
+        auto c = relayConfig();
+        c.interface = owned.relay;
+        check(!d.begin(&io, c, true, owned) && io.events.empty(),
+              "owned relay missing acceptance field denies physical calls " +
+                  std::to_string(which));
+    }
+    {
+        GpioFake io;
+        RelayDriver d;
+        auto owned = q;
+        owned.relay = RelayInterface::Rbs16464NpnSink;
+        owned.relaySupply = owned.relayInput = owned.relayProtection = true;
+        auto c = relayConfig();
+        c.interface = owned.relay;
+        check(d.begin(&io, c, true, owned) && !d.lastLevel(0) && d.moduleInputLevel(0),
+              "owned NPN sink preloads controllerLOW and commands moduleHIGH inactive");
+        check(d.channel(0, 1) && d.lastLevel(0) && !d.moduleInputLevel(0) && !d.lastLevel(1),
+              "owned relay ON is controllerHIGH but moduleLOW through external NPN");
+        check(d.disable() && !d.lastLevel(0) && d.moduleInputLevel(0) && !d.physicalKnown(),
+              "owned relay disable requests inactive but contacts remainUnknown");
+    }
+    {
+        GpioFake io;
+        RelayDriver d;
+        auto direct = q;
+        direct.relay = RelayInterface::Rbs16464DirectLow;
+        direct.relaySupply = direct.relayInput = direct.relayProtection = true;
+        auto c = relayConfig();
+        c.interface = direct.relay;
+        check(!d.begin(&io, c, true, direct) && io.events.empty(),
+              "direct low-trigger profile needs additional logic/power-domain acceptance");
+        direct.relayDirectLogicSafe = true;
+        check(d.begin(&io, c, true, direct) && io.events[0] == "pre21=1" &&
+                  io.events[1] == "pre47=1",
+              "separately qualified direct profile preloadsHIGH before mode");
+        check(d.channel(0, 1) && !d.lastLevel(0) && !d.moduleInputLevel(0) && d.lastLevel(1),
+              "direct profile ON isLOW without changing other channel");
+        check(d.channel(1, 1) && !d.lastLevel(0) && !d.lastLevel(1),
+              "direct independent second-channel command preserves first logicalON");
+        check(d.disable() && d.lastLevel(0) && d.lastLevel(1),
+              "direct profile disable requests bothHIGH inactive");
+    }
+    {
+        GpioFake io;
+        RelayDriver d;
+        auto owned = q;
+        owned.relay = RelayInterface::Rbs16464NpnSink;
+        owned.relaySupply = owned.relayInput = owned.relayProtection = true;
+        check(!d.begin(&io, relayConfig(), true, owned) && io.events.empty(),
+              "owned module cannot silently use Grove interface polarity");
+    }
+    {
+        struct FailedGpio : GpioFake {
+            bool preload(std::uint8_t, bool) override { return false; }
+            bool write(std::uint8_t, bool) override { return false; }
+        } io;
+        RelayDriver d;
+        check(!d.begin(&io, relayConfig(), true, q) && !d.levelKnown(0) && !d.levelKnown(1),
+              "unsuccessful relay setup never fabricates last successful GPIO levels");
+    }
+    for (unsigned which = 0; which < 2; ++which) {
+        GpioFake io;
+        RmtFake tx;
+        ResourceArbiter a;
+        ready(a);
+        RgbDriver d;
+        d.begin(&io, &tx, &a, rgbConfig(), true, q, 0);
+        d.poll(0);
+        tx.done(1);
+        d.poll(1);
+        d.request(scene);
+        d.poll(50);
+        tx.done(which ? 49 : 55);
+        d.poll(51);
+        check(d.state() == DriverState::Fault && a.state() == Resource::Quarantined,
+              "RMT future or pre-job completion timestamp cannot prove terminal success " +
+                  std::to_string(which));
+    }
+
     std::printf("Production driver results: %u passed, %u failed\n", passed, failed);
     return failed ? 1 : 0;
 }
