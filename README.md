@@ -2,7 +2,18 @@
 
 University Embedded System Architecture project, Berlin Winter 2026. A Waveshare ESP32-S3-Nano-M integrates E2 hallway lighting, M2 remote lighting and M6 curtains. [Requirements](docs/requirements.md) retain the official Project.pdf specification and the reported TA condition: **two physically independent HC-SR501 PIR sensors**.
 
-**Current stage: S2C source submission candidate; physical activation disabled.** Real relay GPIO, WS2812B encoding/RMT and ULN2003 phase backends compile against the pinned target. Native tests exercise the actual production sequencers through transport spies. Electrical qualification, execution on the device and mechanical commissioning remain unverified. No connection, port probing, upload, sensor sampling or actuator operation occurred.
+**Team 06 — digital submission package. Physical activation disabled pending commissioning.** Real relay GPIO, WS2812B encoding/RMT and ULN2003 phase backends compile against the pinned target. Native tests exercise the actual production sequencers through transport spies. Electrical qualification, execution on the device and mechanical commissioning remain unverified. No connection, port probing, upload, sensor sampling or actuator operation occurred.
+
+## Team 06 submission
+
+- [Project report (PDF)](docs/submission/ESP32-S3-Smart-Home-Report.pdf)
+- [Wiring diagram (PDF)](docs/submission/ESP32-S3-Smart-Home-Wiring.pdf)
+- [Native KiCad project (ZIP)](docs/submission/ESP32-S3-Smart-Home-KiCad.zip)
+- [Verified source archive (ZIP)](docs/submission/ESP32-S3-Smart-Home-Source.zip)
+- [Bill of materials (PDF)](docs/submission/Final-BOM.pdf)
+- [Submission overview and verification](docs/submission/README.md)
+
+The code is available directly in this repository. The source archive preserves the exact tested source revision `bfefbbba7469dadeebaf5f32907062b60a3db2e1`; this submission update adds documentation only.
 
 ## Selected architecture
 
@@ -54,11 +65,11 @@ All seven hardware gates remain false. The immutable `commissioned::profile()` h
 
 The owned nominal 3 V BESTEP module now has explicit NPN-sink and separately qualified direct-low interface contracts. The selected NPN circuit preserves controller HIGH = ON. Do not feed the module 5 V or assume the Nano regulator can power it. Seeed/LVC parts are unowned alternatives. Keep loads low-voltage DC. PC USB and external supply positives must remain separate; HCT signal back-power remains unresolved. [Power](docs/power-distribution.md) and [inventory](docs/hardware-inventory.md) describe proposals rather than measured acceptance.
 
-## Layout and next stages
+## Repository layout and evaluation
 
 `src/features/` contains E2/M2/M6 controllers; `src/hardware/` contains transports, sequencers, profiles and resource handoff; `src/services/` owns time, scheduling and journal; `src/network/` owns bounded HTTP queues/snapshots; `web/`, `tests/` and `tools/` contain dashboard sources and verification.
 
-User-reported milestone: immediate source, a 5-10 page final report and native KiCad diagram; physical evaluation January 1-10, 2027. Permission to amend already submitted source remains unconfirmed. S2C prepares the working/private source candidate, not a submitted university artifact. Immediate handoffs are the corrected connection register and technical report summary. Create the native KiCad/readable PDF and 5-10 page university report, cross-check all three deliverables, then submit only on explicit instruction.
+The source, report and native KiCad/readable wiring PDFs are collected in [Submission](docs/submission/README.md). The scheduled physical evaluation window is January 1–10, 2027, as reported by the team. Electrical qualification and hands-on commissioning are the remaining evaluation work. Permission to amend already submitted source remains unconfirmed. No university submission or external invitation has been sent automatically.
 
 ## Actual components and submission handoff
 
